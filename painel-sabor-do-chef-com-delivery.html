@@ -298,7 +298,14 @@ button:active{transform:translateY(1px)}
     <button type="button" data-admin-tab="accompaniments" aria-selected="false">Acompanhamentos</button>
     <button type="button" data-admin-tab="finance" aria-selected="false">Financeiro</button>
     <button type="button" data-admin-tab="printer" aria-selected="false">Central de impressão</button>
+    <button type="button" data-admin-tab="staff" aria-selected="false">Cadastrar funcionários</button>
   </nav>
+
+  <section class="panel admin-section-hidden" data-admin-section="staff">
+    <h2>Cadastro de funcionários</h2>
+    <p class="muted">Cadastre e gerencie os acessos da equipe. Esta área é exclusiva do administrador.</p>
+    <iframe title="Cadastro e gerenciamento de funcionários" src="./equipe-salao.html" loading="lazy" style="display:block;width:100%;min-height:850px;border:0;border-radius:12px;background:#f4f5f7"></iframe>
+  </section>
 
   <section class="panel admin-section-hidden" data-admin-section="printer">
     <h2>Central de impressão</h2>
@@ -1757,7 +1764,7 @@ $('refreshOrdersBtn').addEventListener('click', loadDeliveryOrders);
 
 
 function setAdminSection(section) {
-  const validSections = ['orders', 'products', 'accompaniments', 'finance', 'printer'];
+  const validSections = ['orders', 'products', 'accompaniments', 'finance', 'printer', 'staff'];
   const activeSection = validSections.includes(section) ? section : 'orders';
   document.querySelectorAll('[data-admin-section]').forEach(panel => {
     const visible = panel.dataset.adminSection === activeSection;
