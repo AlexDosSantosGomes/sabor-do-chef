@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'preview = só gerar cópias e backup; apply = atualizar photo_url'
+        description: 'preview = gerar relatorio; apply = aplicar somente fotos que ficarem menores'
         required: true
         type: choice
         options:
