@@ -1,13 +1,14 @@
 /**
- * Auditoria/migracao de fotos dos produtos do Sabor do Chef.
+ * Auditoria/migracao seletiva de fotos dos produtos do Sabor do Chef.
  *
  * Padrao: PREVIEW. Baixa cada foto, gera WebP otimizado e guarda:
  * - original em image-migration-backup/originals/
  * - WebP em image-migration-backup/optimized/
- * - relatorio CSV em image-migration-backup/report.csv
+ * - relatorio CSV e resumo em image-migration-backup/
  *
- * Somente com --apply envia o WebP ao bucket product-images e atualiza
- * products.photo_url. Nunca apaga arquivos originais do Storage.
+ * Com --apply, SOMENTE envia e atualiza photo_url quando o WebP for
+ * estritamente menor que o arquivo original. Imagens sem economia sao
+ * mantidas sem upload e sem alteracao no banco. Nunca apaga originais.
  */
 import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
@@ -36,6 +37,19 @@ const csv = [['product_id', 'product_name', 'status', 'original_bytes', 'webp_by
 const safe = (v) => String(v ?? '').replaceAll('"', '""');
 const addRow = (row) => csv.push(row.map(v => '"' + safe(v) + '"'));
 const idFile = (id, ext) => crypto.createHash('sha256').update(String(id)).digest('hex').slice(0, 20) + '.' + ext;
+const stats = {
+  analyzed: 0,
+  photos: 0,
+  missingPhoto: 0,
+  errors: 0,
+  eligibleForApply: 0,
+  skippedNoSavings: 0,
+  applied: 0,
+  originalBytes: 0,
+  eligibleOriginalBytes: 0,
+  eligibleWebpBytes: 0,
+  bytesSaved: 0
+};
 
 async function getProducts() {
   const all = [];
@@ -63,11 +77,14 @@ async function downloadImage(url) {
 }
 
 async function processProduct(product) {
+  stats.analyzed += 1;
   const url = product.photo_url;
   if (!url) {
+    stats.missingPhoto += 1;
     addRow([product.id, product.name, 'sem_foto', 0, 0, '', '', '', 'Produto sem foto']);
     return;
   }
+
   try {
     const original = await downloadImage(url);
     const metadata = await sharp(original, { failOn: 'error' }).metadata();
@@ -83,11 +100,23 @@ async function processProduct(product) {
     await fs.writeFile(path.join(OUT, 'originals', originalName), original);
     await fs.writeFile(path.join(OUT, 'optimized', optimizedName), optimized);
 
+    stats.photos += 1;
+    stats.originalBytes += original.length;
     const reduction = original.length ? (1 - optimized.length / original.length) * 100 : 0;
+    const hasSavings = optimized.length < original.length;
     let newUrl = '';
-    let status = 'preview_pronto';
+    let status = hasSavings ? 'preview_menor' : 'preview_sem_economia';
 
-    if (APPLY) {
+    if (hasSavings) {
+      stats.eligibleForApply += 1;
+      stats.eligibleOriginalBytes += original.length;
+      stats.eligibleWebpBytes += optimized.length;
+      stats.bytesSaved += original.length - optimized.length;
+    } else {
+      stats.skippedNoSavings += 1;
+    }
+
+    if (APPLY && hasSavings) {
       const storagePath = 'migrados/' + crypto.randomUUID() + '.webp';
       const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, optimized, {
         contentType: 'image/webp',
@@ -101,19 +130,22 @@ async function processProduct(product) {
         .update({ photo_url: newUrl })
         .eq('id', product.id);
       if (updateError) {
-        // O arquivo novo fica preservado para recuperacao; a referencia antiga nao e apagada.
         throw new Error('Foto enviada, mas photo_url nao foi atualizado: ' + updateError.message);
       }
+      stats.applied += 1;
       status = 'aplicado';
+    } else if (APPLY && !hasSavings) {
+      status = 'ignorado_sem_economia';
     }
 
     addRow([
       product.id, product.name, status, original.length, optimized.length,
       reduction.toFixed(1), url, newUrl,
-      metadata.width + 'x' + metadata.height + ' -> WebP'
+      metadata.width + 'x' + metadata.height + (hasSavings ? ' -> WebP menor' : ' -> original mantido; WebP nao compensa')
     ]);
     console.log(status.toUpperCase() + ': ' + product.name + ' (' + original.length + ' -> ' + optimized.length + ' bytes)');
   } catch (error) {
+    stats.errors += 1;
     addRow([product.id, product.name, 'erro', '', '', '', url, '', error.message]);
     console.error('ERRO: ' + product.name + ': ' + error.message);
   }
@@ -121,23 +153,22 @@ async function processProduct(product) {
 
 const products = await getProducts();
 console.log('Produtos encontrados: ' + products.length);
-console.log('Modo: ' + (APPLY ? 'APLICAR ALTERACOES' : 'PREVIA - NENHUMA REFERENCIA SERA ALTERADA'));
+console.log('Modo: ' + (APPLY ? 'APLICAR SOMENTE FOTOS COM REDUCAO REAL' : 'PREVIA - NENHUMA REFERENCIA SERA ALTERADA'));
 
 for (const product of products) await processProduct(product);
 
 const report = csv.map(row => row.join(',')).join('\n') + '\n';
 await fs.writeFile(path.join(OUT, 'report.csv'), report, 'utf8');
-const counts = csv.slice(1).reduce((acc, row) => {
-  acc[row[2]] = (acc[row[2]] || 0) + 1;
-  return acc;
-}, {});
-await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify({
-  mode: APPLY ? 'apply' : 'preview',
-  products: products.length,
-  counts,
+const summary = {
+  mode: APPLY ? 'apply_selective' : 'preview_selective',
+  ...stats,
   originalsPreserved: true,
-  referencesChanged: APPLY
-}, null, 2));
-console.log('Resumo: ' + JSON.stringify(counts));
+  referencesChanged: APPLY && stats.applied > 0,
+  estimatedSavingsPercent: stats.eligibleOriginalBytes
+    ? Number(((stats.bytesSaved / stats.eligibleOriginalBytes) * 100).toFixed(1))
+    : 0
+};
+await fs.writeFile(path.join(OUT, 'summary.json'), JSON.stringify(summary, null, 2));
+console.log('Resumo: ' + JSON.stringify(summary));
 console.log('Relatorio e copias em ' + OUT);
-if (counts.erro) process.exitCode = 1;
+if (stats.errors) process.exitCode = 1;
