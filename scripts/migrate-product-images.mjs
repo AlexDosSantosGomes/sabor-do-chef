@@ -91,7 +91,7 @@ async function processProduct(product) {
     if (!metadata.width || !metadata.height) throw new Error('Imagem sem dimensoes validas.');
     const optimized = await sharp(original, { failOn: 'error' })
       .rotate()
-      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 82, effort: 5 })
       .toBuffer();
 
