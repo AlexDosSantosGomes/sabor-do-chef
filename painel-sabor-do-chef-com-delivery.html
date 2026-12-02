@@ -207,6 +207,17 @@ button {
   .product-actions button { flex: 1; }
   header h1 { font-size: 18px; }
 }
+/* Gestão rápida de produtos: filtros e estoque na própria lista */
+#productList .product-info{min-width:0}
+#productList [data-stock-input]{font-weight:750}
+#productList .product-actions{align-items:center}
+@media(max-width:650px){
+  #productList .product{gap:10px}
+  #productList .product-info{flex:1 1 calc(100% - 90px)}
+  #productList .product-actions{width:100%}
+  #productList .product-actions button{flex:1}
+  #productList [data-stock-save]{flex:0 0 auto}
+}
 /* Sabor do Chef — acabamento visual premium */
 :root{--red:#b5121b;--dark:#850d14;--bg:#f4f5f7;--white:#fff;--text:#20232a;--muted:#737985;--border:#e7e9ee}
 body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at top left,#fff 0,#f4f5f7 58%);color:var(--text);line-height:1.5}
@@ -296,8 +307,7 @@ button:active{transform:translateY(1px)}
     <button type="button" data-admin-tab="orders" aria-selected="true">Pedidos</button>
     <button type="button" data-admin-tab="products" aria-selected="false">Produtos</button>
     <button type="button" data-admin-tab="accompaniments" aria-selected="false">Acompanhamentos</button>
-    <button type="button" data-admin-tab="finance" aria-selected="false">Financeiro</button>
-    <button type="button" data-admin-tab="printer" aria-selected="false">Central de impressão</button>
+    <button type="button" data-admin-tab="finance" aria-selected="false">Financeiro</button>    <button type="button" data-admin-tab="printer" aria-selected="false">Central de impressão</button>
     <button type="button" data-admin-tab="staff" aria-selected="false">Cadastrar funcionários</button>
   </nav>
 
@@ -399,13 +409,26 @@ button:active{transform:translateY(1px)}
   <section class="panel" data-admin-section="products">
     <h2>Produtos cadastrados</h2>
 
-    <div class="toolbar">
-      <input id="searchProduct" type="search"
-        placeholder="Pesquisar produto...">
-      <button class="secondary" id="refreshBtn" type="button">
-        Atualizar
-      </button>
+    <div class="toolbar" style="flex-wrap:wrap">
+      <input id="searchProduct" type="search" style="flex:2 1 190px;min-width:150px"
+        placeholder="Pesquisar produto..." aria-label="Pesquisar produto">
+      <select id="productCategoryFilter" aria-label="Filtrar por categoria" style="flex:1 1 140px">
+        <option value="">Todas as categorias</option>
+      </select>
+      <select id="productStatusFilter" aria-label="Filtrar situação" style="flex:1 1 140px">
+        <option value="active">Ativos</option>
+        <option value="inactive">Desativados</option>
+        <option value="all">Todos</option>
+      </select>
+      <select id="productSort" aria-label="Ordenar produtos" style="flex:1 1 160px">
+        <option value="stock">Estoque baixo primeiro</option>
+        <option value="price-desc">Maior preço</option>
+        <option value="price-asc">Menor preço</option>
+        <option value="name">Nome A–Z</option>
+      </select>
+      <button class="secondary" id="refreshBtn" type="button">Atualizar</button>
     </div>
+    <p class="muted" id="productListHint" style="margin:0 0 12px">Ajuste o estoque diretamente na lista ou desative o produto sem abrir a edição.</p>
 
     <div id="productList" class="product-list">
       Carregando produtos...
@@ -696,8 +719,7 @@ async function loadCategories() {
     '<option value="">Selecione uma categoria</option>' +
     categories
       .filter(item => item.active && allowedCategories.has(item.name.trim().toLocaleLowerCase('pt-BR')))
-      .map(item =>
-        `<option value="${item.id}">${escapeHTML(item.name)}</option>`
+      .map(item =>        `<option value="${item.id}">${escapeHTML(item.name)}</option>`
       ).join('');
 }
 
@@ -720,52 +742,70 @@ async function loadProducts() {
 }
 
 function renderProducts() {
-  const search = $('searchProduct').value
-    .trim().toLowerCase();
+  const categoryFilter = $('productCategoryFilter');
+  if (categoryFilter && categoryFilter.options.length <= 1) {
+    categoryFilter.innerHTML = '<option value="">Todas as categorias</option>' +
+      categories.filter(item => ['quentinha', 'porções', 'sobremesas', 'bebidas'].includes(item.name.trim().toLocaleLowerCase('pt-BR')))
+        .map(item => `<option value="${item.id}">${escapeHTML(item.name)}</option>`).join('');
+  }
+  const search = $('searchProduct').value.trim().toLocaleLowerCase('pt-BR');
+  const categoryId = categoryFilter?.value || '';
+  const statusFilter = $('productStatusFilter')?.value || 'active';
+  const sortMode = $('productSort')?.value || 'stock';
 
-  const filtered = products.filter(product =>
-    product.name.toLowerCase().includes(search)
-  );
+  const filtered = products.filter(product => {
+    const matchesSearch = product.name.toLocaleLowerCase('pt-BR').includes(search);
+    const matchesCategory = !categoryId || product.category_id === categoryId;
+    const matchesStatus = statusFilter === 'all' ||
+      (statusFilter === 'active' ? product.active : !product.active);
+    return matchesSearch && matchesCategory && matchesStatus;
+  });
 
+  filtered.sort((a, b) => {
+    if (sortMode === 'price-desc') return Number(b.price_cents || 0) - Number(a.price_cents || 0);
+    if (sortMode === 'price-asc') return Number(a.price_cents || 0) - Number(b.price_cents || 0);
+    if (sortMode === 'name') return a.name.localeCompare(b.name, 'pt-BR');
+    return Number(a.stock_quantity || 0) - Number(b.stock_quantity || 0) ||
+      a.name.localeCompare(b.name, 'pt-BR');
+  });
+
+  const hint = $('productListHint');
+  if (hint) hint.textContent = filtered.length + ' produto(s) nesta visualização. A ordenação escolhida é respeitada; estoque e ativação podem ser ajustados aqui mesmo.';
   if (!filtered.length) {
-    $('productList').textContent = 'Nenhum produto encontrado.';
+    $('productList').textContent = 'Nenhum produto encontrado com esses filtros.';
     return;
   }
 
   $('productList').innerHTML = filtered.map(product => {
-    const image = product.photo_url
-      ? escapeHTML(product.photo_url)
-      : '';
-
+    const image = product.photo_url ? escapeHTML(product.photo_url) : '';
     const categoryName = product.categories?.name || 'Sem categoria';
+    const stock = Math.max(0, Number(product.stock_quantity) || 0);
+    const stockStatus = stock === 0 ? 'Sem estoque' : (stock <= 5 ? 'Estoque baixo' : 'Estoque disponível');
+    const stockColor = stock === 0 || stock <= 5 ? '#9a5b00' : '#16723a';
 
     return `
       <article class="product">
         ${image
-          ? `<img src="${image}" alt=""
-              onerror="this.style.display='none'">`
-          : `<div style="width:70px;height:70px;background:#eee;border-radius:7px"></div>`
+          ? `<img src="${image}" alt="" loading="lazy" onerror="this.style.display='none'">`
+          : `<div style="width:70px;height:70px;background:#eee;border-radius:7px;flex-shrink:0"></div>`
         }
-
         <div class="product-info">
           <strong>${escapeHTML(product.name)}</strong>
-          <div>${money(product.price_cents)}</div>
-          <small>
-            ${escapeHTML(categoryName)}<br>
-            Estoque: ${product.stock_quantity}
-          </small>
-          <div style="margin-top:7px">
-            <span class="status ${product.active ? '' : 'off'}">
-              ${product.active ? 'Ativo' : 'Inativo'}
-            </span>
+          <div style="font-weight:800;color:var(--red)">${money(product.price_cents)}</div>
+          <small>${escapeHTML(categoryName)}</small>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px">
+            <span class="status ${product.active ? '' : 'off'}">${product.active ? 'Ativo' : 'Desativado'}</span>
+            <small style="color:${stockColor};font-weight:750">${stockStatus}</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px">
+            <label for="stock-${product.id}" style="margin:0;font-size:12px">Estoque</label>
+            <input id="stock-${product.id}" data-stock-input="${product.id}" type="number" min="0" step="1" value="${stock}" inputmode="numeric" aria-label="Estoque de ${escapeHTML(product.name)}" style="width:88px;padding:7px 9px">
+            <button class="secondary" type="button" data-stock-save="${product.id}" style="padding:8px 10px">Salvar estoque</button>
           </div>
         </div>
-
         <div class="product-actions">
-          <button class="secondary" data-edit="${product.id}">
-            Editar
-          </button>
-          <button class="danger" data-toggle="${product.id}">
+          <button class="secondary" type="button" data-edit="${product.id}">Editar</button>
+          <button class="${product.active ? 'danger' : 'primary'}" type="button" data-toggle="${product.id}">
             ${product.active ? 'Desativar' : 'Ativar'}
           </button>
         </div>
@@ -773,8 +813,10 @@ function renderProducts() {
     `;
   }).join('');
 }
-
 $('searchProduct').addEventListener('input', renderProducts);
+$('productCategoryFilter').addEventListener('change', renderProducts);
+$('productStatusFilter').addEventListener('change', renderProducts);
+$('productSort').addEventListener('change', renderProducts);
 $('refreshBtn').addEventListener('click', loadProducts);
 
 function setPhotoPreview(url) {
@@ -864,8 +906,36 @@ async function uploadProductPhoto(file) {
 $('cancelEdit').addEventListener('click', resetForm);
 
 $('productList').addEventListener('click', async (event) => {
-  const editId = event.target.dataset.edit;
-  const toggleId = event.target.dataset.toggle;
+  const stockSaveButton = event.target.closest('[data-stock-save]');
+  if (stockSaveButton) {
+    const productId = stockSaveButton.dataset.stockSave;
+    const product = products.find(item => item.id === productId);
+    const input = $('productList').querySelector('[data-stock-input="' + productId + '"]');
+    const quantity = Number(input?.value);
+    if (!product || !Number.isInteger(quantity) || quantity < 0) {
+      alert('Informe uma quantidade inteira igual ou maior que zero.');
+      return;
+    }
+    stockSaveButton.disabled = true;
+    const previousLabel = stockSaveButton.textContent;
+    stockSaveButton.textContent = 'Salvando...';
+    const update = { stock_quantity: quantity };
+    if (quantity === 0) update.active = false;
+    const { error } = await supabase.from('products').update(update).eq('id', productId);
+    if (error) {
+      alert('Não foi possível atualizar o estoque: ' + error.message);
+      stockSaveButton.disabled = false;
+      stockSaveButton.textContent = previousLabel;
+      return;
+    }
+    product.stock_quantity = quantity;
+    if (quantity === 0) product.active = false;
+    renderProducts();
+    return;
+  }
+
+  const editId = event.target.closest('[data-edit]')?.dataset.edit;
+  const toggleId = event.target.closest('[data-toggle]')?.dataset.toggle;
 
   if (editId) {
     const product = products.find(p => p.id === editId);
@@ -976,8 +1046,7 @@ $('productForm').addEventListener('submit', async (event) => {
     showMessage('productMessage', 'Erro ao salvar: ' + (error.message || error), 'error');
   } finally {
     $('saveBtn').disabled = false;
-  }
-});
+  }});
 
 async function loadAccompaniments() {
   await renderAccompaniments();
@@ -1296,8 +1365,7 @@ $('saveEditDelivery').addEventListener('click',async()=>{
   }
   if(!items.length){$('editDeliveryMessage').textContent='Adicione pelo menos um prato.';return;}
   const needsChange=$('editDeliveryNeedsChange').checked;
-  const changeCents=needsChange?Math.round(Number($('editDeliveryChange').value)*100):null;
-  if(needsChange&&(!Number.isInteger(changeCents)||changeCents<=0)){$('editDeliveryMessage').textContent='Informe um valor válido para o troco.';return;}
+  const changeCents=needsChange?Math.round(Number($('editDeliveryChange').value)*100):null;  if(needsChange&&(!Number.isInteger(changeCents)||changeCents<=0)){$('editDeliveryMessage').textContent='Informe um valor válido para o troco.';return;}
   button.disabled=true;button.textContent='Salvando...';
   try{
     const {data,error}=await supabase.rpc('edit_pending_delivery_order',{
@@ -1797,7 +1865,6 @@ function formatMoneyCents(cents) {
     style: 'currency', currency: 'BRL'
   });
 }
-
 async function loadFinancialReport() {
   const monthValue = $('financeMonth').value;
   if (!monthValue) {
