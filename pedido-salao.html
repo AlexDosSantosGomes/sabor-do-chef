@@ -172,7 +172,7 @@ function bindCustomerCategoryScroll(ordered){
  update();
 }
 function productCardMarkup(p){
- return '<article class="product">'+(p.photo_url?'<img loading="lazy" src="'+esc(p.photo_url)+'" alt="'+esc(p.name)+'">':'')+'<div class="product-info"><h3>'+esc(p.name)+'</h3><div class="muted">'+esc(p.description||'')+'</div><div class="price">'+money(p.price_cents)+'</div></div><button data-add="'+p.id+'">Adicionar</button></article>';
+ return '<article class="product">'+(p.photo_url?'<img loading="lazy" decoding="async" width="160" height="160" src="'+esc(p.photo_url)+'" alt="'+esc(p.name)+'">':'')+'<div class="product-info"><h3>'+esc(p.name)+'</h3><div class="muted">'+esc(p.description||'')+'</div><div class="price">'+money(p.price_cents)+'</div></div><button data-add="'+p.id+'">Adicionar</button></article>';
 }
 function renderProducts(){
  const root=$('products');
