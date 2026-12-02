@@ -829,7 +829,8 @@ async function optimizeProductImage(file) {
       image.onload = resolve;
       image.onerror = () => reject(new Error('Não foi possível abrir essa imagem.'));
     });
-    // 900 px atendem os cards do cardápio sem enviar fotos excessivamente grandes.\n    const maxSide = 900;
+    // 900 px atendem os cards do cardápio sem enviar fotos excessivamente grandes.
+    const maxSide = 900;
     const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
