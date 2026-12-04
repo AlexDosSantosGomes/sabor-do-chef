@@ -277,6 +277,16 @@ header.hero:before{display:none}
  .menu-title{font-size:21px!important;margin-bottom:15px!important}
 }
 
+
+/* Categorias maiores e distribuídas horizontalmente no celular */
+.categories{display:flex;flex-wrap:nowrap;gap:8px;width:100%;overflow-x:auto;overflow-y:hidden;padding:5px 0 15px;scrollbar-width:none}
+.categories::-webkit-scrollbar{display:none}
+.categories .cat{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;padding:13px 5px;font-size:clamp(11px,3.6vw,14px);font-weight:750;border-radius:13px;min-height:46px}
+@media(max-width:380px){
+ .categories{gap:5px}
+ .categories .cat{padding:12px 2px;font-size:11px;min-height:44px}
+}
+
 </style></head>
 <body>
 <header class="hero">
