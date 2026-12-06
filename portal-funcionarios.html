@@ -194,7 +194,7 @@ function renderSalonOverview(tables,pending){
   if(salonCurrentView==='pending'){
     const rows=pending.map(o=>{
       const table=Array.isArray(o.restaurant_tables)?o.restaurant_tables[0]:o.restaurant_tables;
-      return '<article class="salon-order-history"><div class="source">PAGAMENTO PENDENTE · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'<p class="muted">O cliente não deixou observação.</p>')+'<button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button></article>';
+      return '<article class="salon-order-history"><div class="source">PAGAMENTO PENDENTE · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'<p class="muted">O cliente não deixou observação.</p>')+'<div class="actions"><button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button><button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
     }).join('');
     $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>Pedidos aguardando pagamento</h2><p class="muted">Confira a observação e confirme a forma realmente recebida no caixa.</p></div><span class="pending-count">'+pending.length+'</span></div>'+(rows||'<p class="muted">Não há pedidos pendentes de pagamento.</p>')+'</div>';
     $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
@@ -208,6 +208,13 @@ function renderSalonOverview(tables,pending){
     }));
   }
   $('refreshSalon').addEventListener('click',()=>loadSalonOverview());
+  $('roleContent').querySelectorAll('[data-delete-order]').forEach(btn=>btn.addEventListener('click',async()=>{
+    if(!confirm('Excluir definitivamente o pedido #'+btn.dataset.orderNumber+'? Essa ação não pode ser desfeita.'))return;
+    btn.disabled=true;btn.textContent='Excluindo...';
+    const {error}=await supabase.rpc('delete_staff_order',{p_order_id:btn.dataset.deleteOrder});
+    if(error){alert(error.message);btn.disabled=false;btn.textContent='Excluir pedido';return;}
+    await loadSalonOverview();
+  }));
   $('roleContent').querySelectorAll('[data-settle]').forEach(btn=>btn.addEventListener('click',()=>{
     const order=pending.find(item=>item.id===btn.dataset.settle);
     if(!order)return;
@@ -249,13 +256,20 @@ async function loadDeliveryOrders(){
     const items=(o.order_items||[]).map(i=>'<li>'+safe(i.quantity)+'x '+safe(i.product_name_snapshot)+' — '+money(i.unit_price_cents*i.quantity)+(i.notes?'<br><small>'+safe(i.notes)+'</small>':'')+'</li>').join('');
     const pending=['RECEBIDO','AGUARDANDO_APROVACAO'].includes(o.status);
     const approved=['APROVADO','ENVIADO_IMPRESSAO','IMPRESSO','FALHA_IMPRESSAO'].includes(o.status);
-    const buttons=pending?'<button class="primary" data-action="APPROVE" data-id="'+o.id+'">Aceitar pedido</button><button class="danger" data-action="REJECT" data-id="'+o.id+'">Recusar</button>':approved?'<button class="primary" data-action="DELIVER" data-id="'+o.id+'">'+(o.order_type==='PICKUP'?'Marcar como retirado':'Marcar como entregue')+'</button>':'';
+    const buttons=(pending?'<button class="primary" data-action="APPROVE" data-id="'+o.id+'">Aceitar pedido</button><button class="danger" data-action="REJECT" data-id="'+o.id+'">Recusar</button>':approved?'<button class="primary" data-action="DELIVER" data-id="'+o.id+'">'+(o.order_type==='PICKUP'?'Marcar como retirado':'Marcar como entregue')+'</button>':'')+'<button class="danger" data-action="DELETE" data-id="'+o.id+'" data-number="'+safe(o.order_number)+'">Excluir pedido</button>';
     return '<article class="order-card"><div class="top"><strong>Pedido #'+safe(o.order_number)+' · '+(o.order_type==='PICKUP'?'Retirada':'Entrega')+'</strong><span class="pill '+(o.status==='CANCELADO'?'closed':'')+'">'+safe(o.status)+'</span></div><p><strong>'+safe(o.customer_name||'Cliente')+'</strong> · '+safe(o.customer_phone||'')+'</p><p class="muted">'+safe(o.delivery_address||'Retirada no local')+'</p><ul>'+items+'</ul><p><strong>Total: '+money(o.total_cents)+'</strong></p>'+(o.needs_change?'<p>Troco para: '+money(o.change_for_cents)+'</p>':'')+(o.customer_notes?'<p>Observação: '+safe(o.customer_notes)+'</p>':'')+(o.cancellation_reason?'<p>Motivo: '+safe(o.cancellation_reason)+'</p>':'')+'<p class="muted">'+new Date(o.created_at).toLocaleString('pt-BR')+'</p><div class="actions">'+buttons+'</div></article>';
   }).join('');
   $('roleContent').innerHTML='<div class="top"><h2>Pedidos de entrega e retirada</h2><button class="secondary" id="refreshDelivery">Atualizar</button></div><p class="muted">Esta conta só visualiza pedidos de entrega/retirada e executa as ações permitidas. Produtos, preços, salão e configurações não ficam disponíveis.</p>'+(cards||'<p class="muted">Nenhum pedido encontrado.</p>');
   $('refreshDelivery').addEventListener('click',loadDeliveryOrders);
   $('roleContent').querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',async()=>{
     const action=btn.dataset.action;let reason=null;
+    if(action==='DELETE'){
+      if(!confirm('Excluir definitivamente o pedido #'+btn.dataset.number+'? Essa ação não pode ser desfeita.'))return;
+      btn.disabled=true;
+      const {error}=await supabase.rpc('delete_staff_order',{p_order_id:btn.dataset.id});
+      if(error){alert(error.message);btn.disabled=false;return;}
+      await loadDeliveryOrders();return;
+    }
     if(action==='REJECT'){reason=window.prompt('Informe o motivo da recusa:');if(reason===null)return;if(reason.trim().length<3){alert('Informe um motivo com pelo menos 3 caracteres.');return;}}
     btn.disabled=true;
     const {error}=await supabase.rpc('set_delivery_order_action',{p_order_id:btn.dataset.id,p_action:action,p_reason:reason});
