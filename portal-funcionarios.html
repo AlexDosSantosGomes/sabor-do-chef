@@ -189,19 +189,24 @@ function showPassword(){ $('loginScreen').classList.add('hidden');$('portalScree
 function showPortal(){ $('loginScreen').classList.add('hidden');$('portalScreen').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
 function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let salonCurrentView='tables';
-function renderSalonOverview(tables,pending){
+function renderSalonOverview(tables,pending,allOrders){
   const paymentLabel=m=>m==='CASH'?'Dinheiro':m==='PIX'?'Pix':m==='CARD'?'Cartão':'Não informado';
-  if(salonCurrentView==='pending'){
-    const rows=pending.map(o=>{
+  const statusLabel=o=>o.payment_status==='PAGO'?'PAGO':o.status==='CANCELADO'?'CANCELADO':o.payment_status||o.status||'EM ABERTO';
+  if(salonCurrentView==='pending'||salonCurrentView==='history'){
+    const list=salonCurrentView==='pending'?pending:allOrders;
+    const rows=list.map(o=>{
       const table=Array.isArray(o.restaurant_tables)?o.restaurant_tables[0]:o.restaurant_tables;
-      return '<article class="salon-order-history"><div class="source">PAGAMENTO PENDENTE · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'<p class="muted">O cliente não deixou observação.</p>')+'<div class="actions"><button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button><button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
+      const pendingActions=salonCurrentView==='pending'?'<button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button>':'';
+      return '<article class="salon-order-history"><div class="source">'+(salonCurrentView==='pending'?'PAGAMENTO PENDENTE':'PEDIDO · '+safe(statusLabel(o)))+' · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions">'+pendingActions+'<button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
     }).join('');
-    $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>Pedidos aguardando pagamento</h2><p class="muted">Confira a observação e confirme a forma realmente recebida no caixa.</p></div><span class="pending-count">'+pending.length+'</span></div>'+(rows||'<p class="muted">Não há pedidos pendentes de pagamento.</p>')+'</div>';
-    $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
+    const title=salonCurrentView==='pending'?'Pedidos aguardando pagamento':'Todos os pedidos do salão';
+    $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>'+title+'</h2><p class="muted">'+(salonCurrentView==='pending'?'Confira e confirme a forma realmente recebida no caixa.':'Exclua pedidos de qualquer situação, sem precisar confirmar pagamento.')+'</p></div><span class="pending-count">'+list.length+'</span></div>'+(rows||(salonCurrentView==='pending'?'<p class="muted">Não há pedidos pendentes de pagamento.</p>':'<p class="muted">Não há pedidos do salão.</p>'))+'</div>';
+    $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending,allOrders);});
   }else{
     const cards=tables.map(t=>'<button type="button" class="salon-table-tile available" data-table="'+t.id+'" '+(!t.active?'disabled':'')+'><span class="big">MESA '+safe(t.table_number)+'</span><span class="table-state">'+(t.active?'DISPONÍVEL':'DESATIVADA')+'</span></button>').join('');
-    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
-    $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
+    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goAllSalonOrders"><strong>HISTÓRICO / EXCLUIR PEDIDOS</strong><span class="pending-count">'+allOrders.length+'</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
+    $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending,allOrders);});
+    $('goAllSalonOrders').addEventListener('click',()=>{salonCurrentView='history';renderSalonOverview(tables,pending,allOrders);});
     $('roleContent').querySelectorAll('[data-table]').forEach(btn=>btn.addEventListener('click',()=>{
       if(btn.disabled)return;
       location.href='./pedido-salao.html?funcionario=1&mesa_id='+encodeURIComponent(btn.dataset.table);
@@ -228,22 +233,25 @@ function renderSalonOverview(tables,pending){
 }
 async function loadSalonOverview(){
   if(!$('roleContent').innerHTML.trim()) $('roleContent').innerHTML='<p class="muted">Carregando mesas e pagamentos pendentes...</p>';
-  const [tr,pr]=await Promise.all([
+  const [tr,pr,ar]=await Promise.all([
     supabase.from('restaurant_tables').select('id,table_number,active').order('table_number'),
     supabase.from('orders')
       .select('id,order_number,customer_name,table_id,payment_method,payment_status,total_cents,created_at,customer_notes,restaurant_tables(table_number)')
       .eq('order_type','SALAO').eq('payment_status','PENDENTE').neq('status','CANCELADO')
-      .order('created_at',{ascending:true}).limit(100)
+      .order('created_at',{ascending:true}).limit(100),
+    supabase.from('orders')
+      .select('id,order_number,customer_name,table_id,payment_method,payment_status,status,total_cents,created_at,customer_notes,restaurant_tables(table_number)')
+      .eq('order_type','SALAO').order('created_at',{ascending:false}).limit(100)
   ]);
-  if(tr.error)throw tr.error;if(pr.error)throw pr.error;
-  const tables=tr.data||[],pending=pr.data||[];
+  if(tr.error)throw tr.error;if(pr.error)throw pr.error;if(ar.error)throw ar.error;
+  const tables=tr.data||[],pending=pr.data||[],allOrders=ar.data||[];
   if(!salonRealtimeChannel){
     salonRealtimeChannel=supabase.channel('salon-individual-orders-live')
       .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{if($('roleContent')?.dataset?.salonMode==='true')loadSalonOverview().catch(e=>message('portalMessage',e.message||'Falha ao atualizar salão.','error'));})
       .subscribe();
   }
   $('roleContent').dataset.salonMode='true';
-  renderSalonOverview(tables,pending);
+  renderSalonOverview(tables,pending,allOrders);
 }
 
 async function loadDeliveryOrders(){
