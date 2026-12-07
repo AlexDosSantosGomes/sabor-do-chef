@@ -386,7 +386,15 @@ function updateReceiveFields(){
  payment.options[2].text=selected==='PICKUP'?'Cartão na retirada':'Cartão na entrega';
  $('submit').textContent=selected==='PICKUP'?'Confirmar retirada':'Confirmar pedido';
 }
-document.querySelectorAll('input[name="order-type"]').forEach(input=>input.addEventListener('change',()=>{updateReceiveFields();openCustomerScreen()}));
+document.querySelectorAll('input[name="order-type"]').forEach(input=>{
+ input.addEventListener('change',()=>{updateReceiveFields();openCustomerScreen()});
+ // Ao voltar da tela de dados, clicar novamente na modalidade já marcada
+ // também reabre a etapa, mesmo sem disparar o evento "change".
+ input.addEventListener('click',()=>{
+  const wasAlreadySelected=input.checked;
+  if(wasAlreadySelected)openCustomerScreen();
+ });
+});
 updateReceiveFields();
 $('checkout').onsubmit=async e=>{
  e.preventDefault();$('message').className='message';
