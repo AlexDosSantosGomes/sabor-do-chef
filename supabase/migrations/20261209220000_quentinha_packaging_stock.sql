@@ -1,0 +1,173 @@
+-- Embalagem: consumo automático por quentinha em entrega/retirada e venda avulsa em qualquer canal.
+-- Salão não consome embalagem automaticamente por prato/quentinha; só baixa quando o item Embalagem é vendido.
+
+create or replace function public.sync_quentinha_packaging_stock()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_order_type public.order_type;
+  v_order_status public.order_status;
+  v_packaging_id uuid;
+  v_is_quentinha boolean;
+  v_old_is_packaging boolean := false;
+  v_new_is_packaging boolean := false;
+begin
+  select p.id into v_packaging_id
+    from public.products p
+    join public.categories c on c.id = p.category_id
+   where lower(trim(p.name)) = 'embalagem'
+     and lower(trim(c.name)) in ('porções', 'porcoes')
+   order by p.created_at, p.id limit 1
+   for update of p;
+
+  if v_packaging_id is null then
+    raise exception 'Produto Embalagem não encontrado na categoria Porções.';
+  end if;
+
+  -- Reverte a linha anterior durante edição/exclusão; pedidos cancelados já foram estornados.
+  if tg_op in ('UPDATE', 'DELETE') then
+    select order_type, status into v_order_type, v_order_status
+      from public.orders where id = old.order_id;
+
+    if found and v_order_status <> 'CANCELADO'::public.order_status then
+      v_old_is_packaging := old.product_id = v_packaging_id;
+
+      if v_old_is_packaging then
+        update public.products
+           set stock_quantity = stock_quantity + old.quantity, updated_at = now()
+         where id = v_packaging_id;
+      elsif v_order_type in ('DELIVERY'::public.order_type, 'PICKUP'::public.order_type) then
+        select exists (
+          select 1 from public.products p
+          join public.categories c on c.id = p.category_id
+          where p.id = old.product_id
+            and lower(trim(c.name)) = 'quentinha'
+        ) into v_is_quentinha;
+
+        if coalesce(v_is_quentinha, false) then
+          update public.products
+             set stock_quantity = stock_quantity + old.quantity, updated_at = now()
+           where id = v_packaging_id;
+        end if;
+      end if;
+    end if;
+
+    if tg_op = 'DELETE' then return old; end if;
+  end if;
+
+  select order_type, status into v_order_type, v_order_status
+    from public.orders where id = new.order_id;
+
+  if found and v_order_status <> 'CANCELADO'::public.order_status then
+    v_new_is_packaging := new.product_id = v_packaging_id;
+
+    -- Venda avulsa: baixa a embalagem comprada, inclusive em pedidos do salão.
+    if v_new_is_packaging then
+      update public.products
+         set stock_quantity = stock_quantity - new.quantity, updated_at = now()
+       where id = v_packaging_id and stock_quantity >= new.quantity;
+
+      if not found then
+        raise exception 'Estoque insuficiente de embalagens para venda avulsa.';
+      end if;
+
+    -- Consumo operacional: uma embalagem por quentinha em entrega/retirada.
+    elsif v_order_type in ('DELIVERY'::public.order_type, 'PICKUP'::public.order_type) then
+      select exists (
+        select 1 from public.products p
+        join public.categories c on c.id = p.category_id
+        where p.id = new.product_id
+          and lower(trim(c.name)) = 'quentinha'
+      ) into v_is_quentinha;
+
+      if coalesce(v_is_quentinha, false) then
+        update public.products
+           set stock_quantity = stock_quantity - new.quantity, updated_at = now()
+         where id = v_packaging_id and stock_quantity >= new.quantity;
+
+        if not found then
+          raise exception 'Estoque insuficiente de embalagens. Atualize o estoque antes de registrar quentinhas.';
+        end if;
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists order_items_sync_quentinha_packaging on public.order_items;
+create trigger order_items_sync_quentinha_packaging
+after insert or update or delete on public.order_items
+for each row execute function public.sync_quentinha_packaging_stock();
+
+create or replace function public.restore_quentinha_packaging_on_order_exit()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_order_id uuid;
+  v_order_type public.order_type;
+  v_quantity integer;
+  v_packaging_id uuid;
+begin
+  if tg_op = 'UPDATE' then
+    if old.status = 'CANCELADO'::public.order_status
+       or new.status <> 'CANCELADO'::public.order_status then
+      return new;
+    end if;
+    v_order_id := new.id;
+    v_order_type := new.order_type;
+  else
+    v_order_id := old.id;
+    v_order_type := old.order_type;
+    if old.status = 'CANCELADO'::public.order_status then return old; end if;
+  end if;
+
+  select p.id into v_packaging_id
+    from public.products p
+    join public.categories c on c.id = p.category_id
+   where lower(trim(p.name)) = 'embalagem'
+     and lower(trim(c.name)) in ('porções', 'porcoes')
+   order by p.created_at, p.id limit 1
+   for update of p;
+
+  if v_packaging_id is not null then
+    select coalesce(sum(
+      case
+        when oi.product_id = v_packaging_id then oi.quantity
+        when v_order_type in ('DELIVERY'::public.order_type, 'PICKUP'::public.order_type)
+          and lower(trim(c.name)) = 'quentinha' then oi.quantity
+        else 0
+      end
+    ), 0)::integer into v_quantity
+      from public.order_items oi
+      left join public.products p on p.id = oi.product_id
+      left join public.categories c on c.id = p.category_id
+     where oi.order_id = v_order_id;
+
+    if v_quantity > 0 then
+      update public.products
+         set stock_quantity = stock_quantity + v_quantity, updated_at = now()
+       where id = v_packaging_id;
+    end if;
+  end if;
+
+  if tg_op = 'UPDATE' then return new; else return old; end if;
+end;
+$$;
+
+drop trigger if exists orders_restore_quentinha_packaging_cancel on public.orders;
+create trigger orders_restore_quentinha_packaging_cancel
+after update of status on public.orders
+for each row
+when (old.status is distinct from new.status and new.status = 'CANCELADO'::public.order_status)
+execute function public.restore_quentinha_packaging_on_order_exit();
+
+drop trigger if exists orders_restore_quentinha_packaging_delete on public.orders;
+create trigger orders_restore_quentinha_packaging_delete
+before delete on public.orders
+for each row execute function public.restore_quentinha_packaging_on_order_exit();
