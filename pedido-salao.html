@@ -305,6 +305,45 @@ async function submitOrder(){
  $('success').classList.remove('hidden');$('cartSection').classList.add('hidden');$('cartDock').classList.add('hidden');$('menuSection').classList.add('hidden');$('identitySection').classList.add('hidden');
  cart.clear();employeeCartScreenOpen=false;$('notes').value='';$('paymentMethod').value='';$('needsChange').value='NAO';$('changeFor').value='';$('cashChangeBox').classList.add('hidden');$('changeValueBox').classList.add('hidden');
  sessionStorage.removeItem(requestStorageKey);
+
+}
+$('sendOrder').addEventListener('click',()=>{
+ if(!employeeMode&&!beverageOfferHandled){
+  $('beverageOfferStep').classList.remove('hidden');
+  $('beveragePickerStep').classList.add('hidden');
+  $('beverageOfferModal').classList.remove('hidden');
+  return;
+ }
+ submitOrder();
+});
+$('beverageOfferYes').addEventListener('click',()=>{
+ selectedBeverages.clear();
+ $('beverageOfferStep').classList.add('hidden');
+ $('beveragePickerStep').classList.remove('hidden');
+ renderBeveragePicker();
+});
+$('beverageOfferNo').addEventListener('click',()=>{
+ beverageOfferHandled=true;
+ $('beverageOfferModal').classList.add('hidden');
+ submitOrder();
+});
+function renderBeveragePicker(){
+ const list=products.filter(p=>{const category=categories.find(c=>c.id===p.category_id);return category&&salonCategoryKey(category.name)==='bebida'&&p.stock_quantity>0;});
+ $('beverageProducts').innerHTML=list.length?list.map(p=>{
+  const qty=selectedBeverages.get(p.id)||0;
+  const available=Math.max(0,Number(p.stock_quantity)-(cart.get(p.id)?.units.length||0));
+  return '<div class="beverage-row"><div><strong>'+esc(p.name)+'</strong><div class="price">'+money(p.price_cents)+'</div></div><div class="beverage-qty"><button type="button" class="secondary" data-bev-minus="'+p.id+'" '+(qty===0?'disabled':'')+'>−</button><strong>'+qty+'</strong><button type="button" data-bev-plus="'+p.id+'" '+(qty>=available?'disabled':'')+'>+</button></div></div>';
+ }).join(''):'<p class="muted">Não há bebidas disponíveis no momento.</p>';
+ $('beverageProducts').querySelectorAll('[data-bev-minus]').forEach(b=>b.addEventListener('click',()=>{const n=(selectedBeverages.get(b.dataset.bevMinus)||0)-1;if(n>0)selectedBeverages.set(b.dataset.bevMinus,n);else selectedBeverages.delete(b.dataset.bevMinus);renderBeveragePicker();}));
+ $('beverageProducts').querySelectorAll('[data-bev-plus]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.bevPlus,p=products.find(x=>x.id===id);if(!p)return;const current=selectedBeverages.get(id)||0;const available=Math.max(0,Number(p.stock_quantity)-(cart.get(id)?.units.length||0));if(current<available)selectedBeverages.set(id,current+1);renderBeveragePicker();}));
+}
+$('beveragePickerBack').addEventListener('click',()=>{ $('beveragePickerStep').classList.add('hidden');$('beverageOfferStep').classList.remove('hidden'); });
+$('beveragePickerDone').addEventListener('click',()=>{
+ for(const [id,qty] of selectedBeverages){const p=products.find(x=>x.id===id);if(!p)continue;for(let i=0;i<qty;i++)addUnit(p,[]);}
+ beverageOfferHandled=true;
+ $('beverageOfferModal').classList.add('hidden');
+ renderCart();
+ $('cartSection').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('continue').addEventListener('click',()=>{
  $('success').classList.add('hidden');cart.clear();requestId=crypto.randomUUID();sessionStorage.setItem(requestStorageKey,requestId);
