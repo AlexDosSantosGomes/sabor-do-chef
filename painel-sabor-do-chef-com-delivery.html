@@ -322,6 +322,11 @@ button:active{transform:translateY(1px)}
   .history-details input,.history-details select{padding:9px;font-size:12px}
 }
 
+/* Corrige faixa superior no celular: cabeçalho ocupa toda a largura visível */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+header{display:flex;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+header>div{min-width:0}
+@media(max-width:560px){header{width:100%;padding-left:12px;padding-right:12px}}
 </style>
 </head>
 
