@@ -346,7 +346,7 @@ $('beveragePickerDone').addEventListener('click',()=>{
  $('cartSection').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('continue').addEventListener('click',()=>{
- $('success').classList.add('hidden');cart.clear();requestId=crypto.randomUUID();sessionStorage.setItem(requestStorageKey,requestId);
+ $('success').classList.add('hidden');cart.clear();beverageOfferHandled=false;selectedBeverages.clear();requestId=crypto.randomUUID();sessionStorage.setItem(requestStorageKey,requestId);
  $('menuSection').classList.remove('hidden');renderCart();$('menuSection').scrollIntoView({behavior:'smooth'});
 });
 init();
