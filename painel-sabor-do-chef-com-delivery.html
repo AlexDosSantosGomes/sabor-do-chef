@@ -270,6 +270,12 @@ button:active{transform:translateY(1px)}
 .edit-modal-actions{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
 @media(max-width:560px){#editDeliveryModal{padding:8px}.edit-dialog{padding:15px!important}.edit-item-top{grid-template-columns:1fr 80px}.edit-item-top button{grid-column:1/-1}}
 
+ .order-filter-panel{margin:14px 0 18px;padding:13px;border:1px solid #e9eaf0;border-radius:14px;background:#fff}
+ .order-filter-tabs{display:flex;gap:8px;overflow-x:auto;padding:1px 1px 9px;scrollbar-width:thin}
+ .order-filter{flex:0 0 auto;min-height:38px;padding:8px 13px;border:1px solid #e2e4e9;border-radius:999px;background:#f5f6f8;color:#414753;font-weight:750}
+ .order-filter.active{background:#b5121b;color:#fff;border-color:#b5121b}
+ #ordersQuickSearch{width:100%;margin-top:3px}
+ @media(max-width:650px){.order-filter-panel{padding:10px}.order-filter-tabs{margin-right:-3px}}
 </style>
 </head>
 
@@ -466,8 +472,19 @@ button:active{transform:translateY(1px)}
       <h2 style="margin:0">Pedidos</h2>
       <button class="secondary" id="refreshOrdersBtn" type="button">Atualizar pedidos</button>
     </div>
-    <p class="muted">Pedidos novos ficam destacados. A lista é organizada por situação.</p>
+    <p class="muted">Acompanhe todos os pedidos, filtre por modalidade ou situação e encontre rapidamente pelo número ou nome do cliente.</p>
     <div id="deliveryOrderSummary" class="order-summary"></div>
+    <div class="order-filter-panel" aria-label="Filtros rápidos de pedidos">
+      <div class="order-filter-tabs" role="group" aria-label="Filtrar pedidos">
+        <button type="button" class="order-filter active" data-order-filter="TODOS" aria-pressed="true">Todos</button>
+        <button type="button" class="order-filter" data-order-filter="PENDENTES" aria-pressed="false">Pendentes</button>
+        <button type="button" class="order-filter" data-order-filter="ENTREGUES" aria-pressed="false">Entregues</button>
+        <button type="button" class="order-filter" data-order-filter="RETIRADA" aria-pressed="false">Retirada</button>
+        <button type="button" class="order-filter" data-order-filter="SALAO" aria-pressed="false">Salão</button>
+        <button type="button" class="order-filter" data-order-filter="CANCELADOS" aria-pressed="false">Cancelados</button>
+      </div>
+      <input id="ordersQuickSearch" type="search" placeholder="Buscar por número do pedido ou cliente..." aria-label="Buscar pedidos por número ou cliente">
+    </div>
     <h3>Novos pedidos · aguardando aprovação</h3>
     <div id="deliveryOrderPending" class="order-list">Carregando pedidos...</div>
     <h3 style="margin-top:22px">Pedidos aceitos</h3>
@@ -569,6 +586,7 @@ let products = [];
 let categories = [];
 let currentUser = null;
 let deliveryHistoryOrders = [];
+let activeOrderQuickFilter = 'TODOS';
 let deliveryOrdersCache = new Map();
 
 function showMessage(id, message, type = '') {
@@ -1483,22 +1501,40 @@ async function loadDeliveryOrders() {
   const historyOrders = data.filter(order => ['ENTREGUE', 'CANCELADO'].includes(order.status));
   const knownOrders = new Set([...pendingOrders, ...acceptedOrders, ...historyOrders].map(order => order.id));
   const otherActiveOrders = data.filter(order => !knownOrders.has(order.id));
+  const quickSearch = $('ordersQuickSearch').value.trim().toLocaleLowerCase('pt-BR');
+  const matchesQuickFilter = order => {
+    if (activeOrderQuickFilter === 'PENDENTES') return ['RECEBIDO','AGUARDANDO_APROVACAO'].includes(order.status);
+    if (activeOrderQuickFilter === 'ENTREGUES') return order.status === 'ENTREGUE';
+    if (activeOrderQuickFilter === 'RETIRADA') return order.order_type === 'PICKUP';
+    if (activeOrderQuickFilter === 'SALAO') return order.order_type === 'SALAO';
+    if (activeOrderQuickFilter === 'CANCELADOS') return order.status === 'CANCELADO';
+    return true;
+  };
+  const matchesSearch = order => !quickSearch ||
+    String(order.order_number || '').toLocaleLowerCase('pt-BR').includes(quickSearch) ||
+    String(order.customer_name || '').toLocaleLowerCase('pt-BR').includes(quickSearch);
+  const filterOrders = orders => orders.filter(order => matchesQuickFilter(order) && matchesSearch(order));
 
   $('deliveryOrderSummary').innerHTML = `
     <div class="order-summary-card"><strong>${pendingOrders.length}</strong><span>Novos pedidos</span></div>
     <div class="order-summary-card"><strong>${acceptedOrders.length}</strong><span>Pedidos aceitos</span></div>
-    <div class="order-summary-card"><strong>${historyOrders.length}</strong><span>No histórico</span></div>`;
-  $('deliveryOrderPending').innerHTML = pendingOrders.length ? pendingOrders.map(renderOrder).join('') : '<p class="muted">Nenhum pedido aguardando aprovação.</p>';
-  $('deliveryOrderAccepted').innerHTML = acceptedOrders.length ? acceptedOrders.map(renderOrder).join('') : '<p class="muted">Nenhum pedido aceito no momento.</p>';
-  $('deliveryOrderList').innerHTML = otherActiveOrders.length ? otherActiveOrders.map(renderOrder).join('') : '<p class="muted">Nenhum outro pedido em andamento.</p>';
+    <div class="order-summary-card"><strong>${data.filter(order => order.status === 'ENTREGUE').length}</strong><span>Entregues</span></div>
+    <div class="order-summary-card"><strong>${data.filter(order => order.status === 'CANCELADO').length}</strong><span>Cancelados</span></div>`;
+  const visiblePending = filterOrders(pendingOrders);
+  const visibleAccepted = filterOrders(acceptedOrders);
+  const visibleOther = filterOrders(otherActiveOrders);
+  const visibleHistory = filterOrders(historyOrders);
+  $('deliveryOrderPending').innerHTML = visiblePending.length ? visiblePending.map(renderOrder).join('') : '<p class="muted">Nenhum pedido nesta categoria.</p>';
+  $('deliveryOrderAccepted').innerHTML = visibleAccepted.length ? visibleAccepted.map(renderOrder).join('') : '<p class="muted">Nenhum pedido nesta categoria.</p>';
+  $('deliveryOrderList').innerHTML = visibleOther.length ? visibleOther.map(renderOrder).join('') : '<p class="muted">Nenhum pedido nesta categoria.</p>';
   const historySearch = $('historySearch').value.trim().toLocaleLowerCase('pt-BR');
   const historyStatus = $('historyStatus').value;
-  const filteredHistory = historyOrders.filter(order => {
-    const matchesSearch = !historySearch ||
+  const filteredHistory = visibleHistory.filter(order => {
+    const matchesHistorySearch = !historySearch ||
       String(order.order_number || '').toLocaleLowerCase('pt-BR').includes(historySearch) ||
       String(order.customer_name || '').toLocaleLowerCase('pt-BR').includes(historySearch);
-    const matchesStatus = historyStatus === 'TODOS' || order.status === historyStatus;
-    return matchesSearch && matchesStatus;
+    const matchesHistoryStatus = historyStatus === 'TODOS' || order.status === historyStatus;
+    return matchesHistorySearch && matchesHistoryStatus;
   });
   $('deliveryOrderHistory').innerHTML = filteredHistory.length
     ? filteredHistory.map(renderOrder).join('')
@@ -1827,6 +1863,18 @@ const handleOrderAction = async (event) => {
   $(id).addEventListener('click', handleOrderAction);
 });
 
+$('ordersQuickSearch').addEventListener('input', loadDeliveryOrders);
+document.querySelectorAll('[data-order-filter]').forEach(button => {
+  button.addEventListener('click', () => {
+    activeOrderQuickFilter = button.dataset.orderFilter;
+    document.querySelectorAll('[data-order-filter]').forEach(item => {
+      const active = item === button;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+    loadDeliveryOrders();
+  });
+});
 $('historySearch').addEventListener('input', loadDeliveryOrders);
 $('historyStatus').addEventListener('change', loadDeliveryOrders);
 $('refreshOrdersBtn').addEventListener('click', loadDeliveryOrders);
