@@ -1579,9 +1579,10 @@ async function loadDeliveryOrders() {
         ${isPending && isDeliveryOrder ? `
           <button class="primary" type="button" data-order-accept="${order.id}">Aceitar pedido</button>
           <button class="secondary" type="button" data-order-edit="${order.id}">Editar pedido</button>
-          <button class="danger" type="button" data-order-delete="${order.id}">Excluir pedido</button>
+          <button class="danger" type="button" data-order-delete="${order.id}">Cancelar pedido</button>
         ` : ''}
         ${isAccepted ? `<button class="primary" type="button" data-order-deliver="${order.id}">${isPickup ? 'Marcar como retirado' : 'Marcar como entregue'}</button>` : ''}
+        ${(isAccepted || order.status === 'ENTREGUE') && isDeliveryOrder ? `<button class="danger" type="button" data-order-hard-delete="${order.id}">Excluir definitivamente</button>` : ''}
         ${canPrint ? `<button class="primary" type="button" data-order-print-both="${order.id}">${order.status === 'IMPRESSO' ? 'Imprimir duas vias novamente' : 'Imprimir duas vias'}</button>` : ''}
         
       </div>`;
@@ -1895,6 +1896,15 @@ const handleOrderAction = async (event) => {
   }
   const editButton = event.target.closest('[data-order-edit]');
   if(editButton){ await openEditDeliveryOrder(editButton.dataset.orderEdit); return; }
+  const permanentDeleteButton = event.target.closest('[data-order-hard-delete]');
+  if(permanentDeleteButton){
+    if(!confirm('Excluir definitivamente este pedido do histórico? Todos os produtos e embalagens registrados serão devolvidos ao estoque. Esta ação não pode ser desfeita.')) return;
+    permanentDeleteButton.disabled=true;
+    const {error}=await supabase.rpc('delete_staff_order',{p_order_id:permanentDeleteButton.dataset.orderHardDelete});
+    if(error){alert('Não foi possível excluir o pedido: '+error.message);permanentDeleteButton.disabled=false;return;}
+    alert('Pedido excluído definitivamente e estoque restaurado.');
+    await loadDeliveryOrders();await loadProducts();return;
+  }
   const deleteButton = event.target.closest('[data-order-delete]');
   if(deleteButton){
     const reason=prompt('Informe o motivo do cancelamento deste pedido:');
