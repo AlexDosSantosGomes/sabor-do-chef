@@ -69,7 +69,9 @@ const $=id=>document.getElementById(id),token=new URLSearchParams(location.searc
 let cart=new Map(),products=[],categories=[],accompaniments=new Map(),pendingProduct=null,tableNumber=null,tableId=null,customerName='';
 let employeeMode=new URLSearchParams(location.search).get('funcionario')==='1';
 let employeeTableId=new URLSearchParams(location.search).get('mesa_id');
-let employeeCartScreenOpen=false;\nlet beverageOfferHandled=false;\nlet selectedBeverages=new Map();
+let employeeCartScreenOpen=false;
+let beverageOfferHandled=false;
+let selectedBeverages=new Map();
 let requestId=crypto.randomUUID();
 const requestStorageKey='sabor-salao-request-'+(token||employeeTableId||'session');
 requestId=sessionStorage.getItem(requestStorageKey)||requestId;
