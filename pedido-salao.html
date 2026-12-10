@@ -16,7 +16,13 @@ button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;pad
  #tableTitle{font-size:30px;font-weight:950;color:var(--red);letter-spacing:-.6px}#cartFeedback{min-height:18px;color:#16723a;font-size:13px;margin:4px 0 10px}
 #cartToast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:60;width:max-content;max-width:calc(100% - 28px);padding:12px 17px;border-radius:12px;background:#16723a;color:#fff;font-size:14px;font-weight:800;box-shadow:0 8px 26px #14251b35;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}#cartToast.visible{opacity:1;transform:translateX(-50%) translateY(0)}footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
 .employee-nav{display:flex;gap:8px;margin:0 0 14px}.employee-nav button{flex:1}.employee-bill-line{border-bottom:1px solid var(--line);padding:12px 0}.employee-source{font-size:11px;font-weight:850;color:var(--red)}#cartDock{position:fixed;z-index:30;left:14px;right:14px;bottom:14px;width:calc(100% - 28px);box-shadow:0 8px 28px #20263835;font-size:16px}
-.employee-total{font-size:22px;font-weight:900;text-align:right;padding:12px 0}
+.employee-total{font-size:22px;font-weight:900;text-align:right;padding:12px 0}.beverage-modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.beverage-modal-card{background:#fff;width:min(100%,480px);max-height:88vh;overflow:auto;border-radius:17px;padding:20px}
+.beverage-actions{display:flex;gap:9px;margin-top:18px}
+.beverage-actions button{flex:1}
+.beverage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.beverage-qty{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.beverage-qty button{padding:6px 11px}
 .customer-category-nav{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;background:#fff;padding:9px 2px;margin:0 0 16px;border-bottom:1px solid var(--line);box-shadow:0 5px 14px #20263810;scrollbar-width:none}
 .customer-category-nav::-webkit-scrollbar{display:none}
 .customer-category-nav button{flex:0 0 auto;padding:9px 13px;border:1px solid #e7e9ee;border-radius:999px;background:#f1f2f5;color:#454b57;font-size:12px;font-weight:800}
@@ -37,6 +43,23 @@ button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;pad
 </main>
 <button id="cartDock" class="hidden" type="button">Carrinho</button>
 <div id="cartToast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="beverageOfferModal" class="beverage-modal hidden" role="dialog" aria-modal="true" aria-labelledby="beverageOfferTitle">
+ <div class="beverage-modal-card">
+  <div id="beverageOfferStep">
+   <h2 id="beverageOfferTitle">🥤 Vai querer alguma coisa para beber?</h2>
+   <p class="muted">Aproveite para escolher uma bebida e adicionar ao seu pedido.</p>
+   <div class="beverage-actions"><button id="beverageOfferYes" type="button">Sim, escolher bebidas</button><button id="beverageOfferNo" class="secondary" type="button">Não, obrigado</button></div>
+  </div>
+  <div id="beveragePickerStep" class="hidden">
+   <h2>Escolha suas bebidas</h2>
+   <p class="muted">Selecione os produtos e as quantidades desejadas.</p>
+   <div id="beverageProducts"></div>
+   <div class="beverage-actions"><button id="beveragePickerBack" class="secondary" type="button">Voltar</button><button id="beveragePickerDone" type="button">Adicionar e continuar</button></div>
+  </div>
+ </div>
+</div>
+
 <div id="accompModal" class="modal hidden"><div class="modal-card"><h2 id="accompTitle">Escolha os acompanhamentos</h2><p class="muted">Opcional · Escolha até 2 por quentinha, sem custo adicional.</p><div id="accompOptions" class="accomp-list"></div><div class="modal-actions"><button id="accompCancel" class="secondary" type="button">Cancelar</button><button id="accompConfirm" type="button">Adicionar ao pedido</button></div></div></div>
 <footer>Pedidos individuais · Pagamento no caixa após o consumo · Sabor do Chef</footer>
 <script type="module">
@@ -46,7 +69,7 @@ const $=id=>document.getElementById(id),token=new URLSearchParams(location.searc
 let cart=new Map(),products=[],categories=[],accompaniments=new Map(),pendingProduct=null,tableNumber=null,tableId=null,customerName='';
 let employeeMode=new URLSearchParams(location.search).get('funcionario')==='1';
 let employeeTableId=new URLSearchParams(location.search).get('mesa_id');
-let employeeCartScreenOpen=false;
+let employeeCartScreenOpen=false;\nlet beverageOfferHandled=false;\nlet selectedBeverages=new Map();
 let requestId=crypto.randomUUID();
 const requestStorageKey='sabor-salao-request-'+(token||employeeTableId||'session');
 requestId=sessionStorage.getItem(requestStorageKey)||requestId;
@@ -248,7 +271,7 @@ $('needsChange').addEventListener('change',()=>{
  if(!yes)$('changeFor').value='';
 });
 $('categoryFilter').addEventListener('change',renderProducts);
-$('sendOrder').addEventListener('click',async()=>{
+async function submitOrder(){
  const rows=[...cart.values()];if(!rows.length)return;
  if(customerName.trim().length<2){alert('Informe o nome do cliente.');return;}
  const payment=$('paymentMethod').value;
