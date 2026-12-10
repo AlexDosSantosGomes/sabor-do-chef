@@ -328,29 +328,69 @@ header{display:flex;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 header>div{min-width:0}
 @media(max-width:560px){header{width:100%;padding-left:12px;padding-right:12px}}
 
-/* Ajustes finais de largura e área útil da aba Pedidos no Safari/iPhone */
+/* Layout responsivo: evita deslocamento horizontal no celular */
 @media(max-width:760px){
-  html,body{min-width:0;width:100%;max-width:100%;overflow-x:clip}
-  body{min-height:100vh;min-height:100dvh}
+  html,body{width:100%;max-width:100%;min-width:0;overflow-x:hidden}
+  *,*::before,*::after{box-sizing:border-box}
   header{
-    width:100vw!important;
-    max-width:none!important;
-    margin-left:calc(50% - 50vw)!important;
-    padding-left:max(12px,env(safe-area-inset-left))!important;
-    padding-right:max(12px,env(safe-area-inset-right))!important;
+    display:flex;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    margin:0;
+    padding-left:12px!important;
+    padding-right:12px!important;
   }
-  main,#appScreen,#appScreen>.panel,
-  [data-admin-section="orders"]{min-width:0;max-width:100%}
-  #appScreen{width:100%}
-  [data-admin-section="orders"]{overflow-wrap:anywhere}
-  [data-admin-section="orders"] .order-list,
+  main{
+    display:block;
+    width:calc(100% - 20px);
+    max-width:100%;
+    min-width:0;
+    margin:12px auto 0;
+    padding:0 0 calc(24px + env(safe-area-inset-bottom));
+  }
+  #appScreen{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    gap:10px;
+  }
+  #appScreen>.panel,
+  #appScreen [data-admin-section="orders"]{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  #adminNavigation{width:100%;min-width:0}
+  #adminNavigation button{min-width:0;overflow-wrap:anywhere}
+  [data-admin-section="orders"] *{max-width:100%}
+  [data-admin-section="orders"] .order-filter-tabs{
+    display:flex;
+    max-width:100%;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  [data-admin-section="orders"] .order-filter{flex:0 0 auto}
+  [data-admin-section="orders"] .toolbar,
+  [data-admin-section="orders"] .order-head{
+    min-width:0;
+    flex-wrap:wrap;
+  }
+  [data-admin-section="orders"] input,
+  [data-admin-section="orders"] select,
+  [data-admin-section="orders"] button{
+    max-width:100%;
+  }
   [data-admin-section="orders"] .order-card,
-  [data-admin-section="orders"] .history-details{width:100%;min-width:0}
-  [data-admin-section="orders"] .order-head>*{min-width:0;overflow-wrap:anywhere}
-  [data-admin-section="orders"] .history-details{scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom))}
-  main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+  [data-admin-section="orders"] .history-details,
+  [data-admin-section="orders"] .history-content{
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
 }
-\n</style>
+</style>
 </head>
 
 <body>
