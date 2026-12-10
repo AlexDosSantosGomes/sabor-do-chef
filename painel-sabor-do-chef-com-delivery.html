@@ -276,6 +276,52 @@ button:active{transform:translateY(1px)}
  .order-filter.active{background:#b5121b;color:#fff;border-color:#b5121b}
  #ordersQuickSearch{width:100%;margin-top:3px}
  @media(max-width:650px){.order-filter-panel{padding:10px}.order-filter-tabs{margin-right:-3px}}
+
+/* Ajuste mobile: painel de pedidos mais compacto sem esconder ações */
+@media(max-width:560px){
+  header{padding:10px 12px;gap:8px}
+  header h1{font-size:17px;line-height:1.2}
+  header small{font-size:10px}
+  header button{padding:8px 11px;font-size:12px}
+  main{width:calc(100% - 14px);margin:9px auto 22px}
+  #appScreen{gap:8px}
+  #adminNavigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px;border-radius:11px}
+  #adminNavigation button{min-width:0;min-height:36px;padding:7px 5px;font-size:11px;line-height:1.2;flex:auto}
+  #appScreen>.panel{padding:11px!important;border-radius:12px;margin:0}
+  #appScreen [data-admin-section="orders"] h2{font-size:17px;margin-bottom:8px}
+  #appScreen [data-admin-section="orders"] h3{font-size:13px;margin:12px 0 7px!important}
+  #appScreen [data-admin-section="orders"] .muted{font-size:11px;line-height:1.35;margin:5px 0 9px}
+  #storeControlCard{padding:10px!important;margin-bottom:11px!important;border-radius:11px!important}
+  #storeControlCard h2{font-size:14px!important}
+  #storeControlCard button{padding:8px 10px;font-size:11px}
+  [data-admin-section="orders"]>.toolbar{gap:7px;margin-bottom:8px}
+  #refreshOrdersBtn{padding:8px 10px;font-size:11px}
+  .order-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0 11px}
+  .order-summary-card{padding:8px;border-radius:9px}
+  .order-summary-card strong{font-size:18px}
+  .order-summary-card span{font-size:10px;line-height:1.2}
+  .order-summary-card:last-child{grid-column:auto}
+  .order-filter-panel{padding:7px;margin:8px 0 11px;border-radius:10px}
+  .order-filter-tabs{gap:5px;padding-bottom:6px}
+  .order-filter{min-height:31px;padding:6px 9px;font-size:11px}
+  #ordersQuickSearch{padding:9px 10px;font-size:12px}
+  .order-list{gap:7px}
+  .order-card{padding:10px;border-radius:10px;border-left-width:3px}
+  .order-head{gap:5px;margin-bottom:5px}
+  .order-head strong,.order-card strong{font-size:13px}
+  .order-meta{font-size:11px;line-height:1.4}
+  .order-items{font-size:11px;line-height:1.4;margin:6px 0;padding-left:17px}
+  .order-total{font-size:15px;margin-top:5px}
+  .order-status,.new-order-label{font-size:10px;padding:3px 6px}
+  .order-card button{padding:8px 9px;font-size:11px;min-height:34px}
+  .order-card .top-actions,.order-card .product-actions{gap:5px;margin-top:7px}
+  .history-details{margin-top:12px;border-radius:10px}
+  .history-details>summary{padding:10px 11px;font-size:12px}
+  .history-details .history-content{padding:9px}
+  .history-details .toolbar{gap:6px}
+  .history-details input,.history-details select{padding:9px;font-size:12px}
+}
+
 </style>
 </head>
 
