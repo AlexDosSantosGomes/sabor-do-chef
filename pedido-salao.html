@@ -310,7 +310,12 @@ async function submitOrder(){
 
 }
 $('sendOrder').addEventListener('click',()=>{
- if(!employeeMode&&!beverageOfferHandled){
+ const cartAlreadyHasBeverage=[...cart.keys()].some(id=>{
+  const product=products.find(p=>p.id===id);
+  const category=product&&categories.find(c=>c.id===product.category_id);
+  return category&&salonCategoryKey(category.name)==='bebida'&&(cart.get(id)?.units.length||0)>0;
+ });
+ if(!employeeMode&&!beverageOfferHandled&&!cartAlreadyHasBeverage){
   $('beverageOfferStep').classList.remove('hidden');
   $('beveragePickerStep').classList.add('hidden');
   $('beverageOfferModal').classList.remove('hidden');
