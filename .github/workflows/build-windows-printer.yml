@@ -2,6 +2,12 @@ name: Build Central de Impressão Windows
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "feature/windows-usb-printer-agent"
+    paths:
+      - "app-impressao-windows/**"
+      - ".github/workflows/build-windows-printer.yml"
   pull_request:
     paths:
       - "app-impressao-windows/**"
