@@ -14,7 +14,8 @@ internal static class ReceiptBuilder
         ? d.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.GetCultureInfo("pt-BR"))
         : "Data e horário não disponíveis";
     private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
-    private static readonly byte[] Init = { 0x1B, 0x40 };
+    // Mesma inicialização do Android: ESC @ + seleção da página PC860 (ESC t 3).
+    private static readonly byte[] Init = { 0x1B, 0x40, 0x1B, 0x74, 0x03 };
     private static readonly byte[] Cut = { 0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00 };
 
     public static byte[] Build(JsonObject job)
