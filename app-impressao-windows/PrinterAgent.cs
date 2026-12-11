@@ -168,7 +168,6 @@ public sealed class PrinterAgent : IDisposable
                 await SendJsonAsync(socket, join);
                 var buffer = new byte[8192];
                 var joined = false;
-                var lastHeartbeat = DateTime.UtcNow;
                 delay = 1000;
                 while (_running && socket.State == WebSocketState.Open)
                 {
@@ -176,7 +175,7 @@ public sealed class PrinterAgent : IDisposable
                     WebSocketReceiveResult result;
                     do
                     {
-                        result = await socket.ReceiveAsync(buffer, CancellationToken.None);
+                        result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
                         if (result.MessageType == WebSocketMessageType.Close) throw new WebSocketException("Realtime encerrou a conexão.");
                         ms.Write(buffer, 0, result.Count);
                     } while (!result.EndOfMessage);
@@ -184,16 +183,15 @@ public sealed class PrinterAgent : IDisposable
                     var evt = msg?["event"]?.ToString();
                     if (evt == "phx_reply" && msg?["payload"]?["status"]?.ToString() == "ok")
                     {
-                        joined = true; _realtimeConnected = true; Signal();
-                        Console.WriteLine("Realtime conectado; aguardando avisos sem consultas periódicas.");
+                        if (!joined)
+                        {
+                            joined = true; _realtimeConnected = true; Signal();
+                            Console.WriteLine("Realtime conectado; aguardando avisos sem consultas periódicas.");
+                            _ = HeartbeatLoopAsync(socket);
+                        }
                     }
                     else if (evt == "broadcast" && msg?["payload"]?["event"]?.ToString() == "queue_changed") Signal();
                     else if (evt is "phx_error" or "phx_close") throw new WebSocketException("Canal Realtime fechado.");
-                    if (joined && (DateTime.UtcNow - lastHeartbeat).TotalSeconds >= 25)
-                    {
-                        await SendJsonAsync(socket, new { topic = "phoenix", @event = "heartbeat", payload = new { }, @ref = Guid.NewGuid().ToString("N") });
-                        lastHeartbeat = DateTime.UtcNow;
-                    }
                 }
             }
             catch (Exception ex)
@@ -204,6 +202,21 @@ public sealed class PrinterAgent : IDisposable
             }
             finally { _realtimeConnected = false; _socket = null; }
             if (_running) { await Task.Delay(delay); delay = Math.Min(delay * 2, 60000); }
+        }
+    }
+
+
+    private async Task HeartbeatLoopAsync(ClientWebSocket socket)
+    {
+        while (_running && socket.State == WebSocketState.Open)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(25));
+            if (!_running || socket.State != WebSocketState.Open) break;
+            try
+            {
+                await SendJsonAsync(socket, new { topic = "phoenix", @event = "heartbeat", payload = new { }, @ref = Guid.NewGuid().ToString("N") });
+            }
+            catch { break; }
         }
     }
 
