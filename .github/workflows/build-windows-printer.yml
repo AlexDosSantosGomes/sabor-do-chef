@@ -1,0 +1,37 @@
+name: Build Central de Impressão Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app-impressao-windows/**"
+      - ".github/workflows/build-windows-printer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restaurar dependências
+        run: dotnet restore app-impressao-windows/SaborDoChef.WindowsPrinter.csproj
+      - name: Compilar
+        run: dotnet build app-impressao-windows/SaborDoChef.WindowsPrinter.csproj --configuration Release --no-restore
+      - name: Publicar executável Windows 64 bits
+        run: dotnet publish app-impressao-windows/SaborDoChef.WindowsPrinter.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/SaborDoChef-Central-Windows
+      - name: Incluir instruções
+        shell: pwsh
+        run: Copy-Item app-impressao-windows/README.md artifacts/SaborDoChef-Central-Windows/LEIA-ME.txt
+      - name: Disponibilizar pacote para teste
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaborDoChef-Central-Windows-TESTE
+          path: artifacts/SaborDoChef-Central-Windows/
+          retention-days: 7
