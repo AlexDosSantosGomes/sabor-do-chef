@@ -1,0 +1,27 @@
+# Sabor do Chef — Central de Impressão Windows
+
+Aplicativo gráfico de teste para Windows 10/11 e impressora térmica USB instalada no Windows.
+
+## Como usar
+1. Extraia todo o ZIP para uma pasta do computador.
+2. Abra **SaborDoChef.WindowsPrinter.exe**. A janela do aplicativo deve permanecer aberta.
+3. Escolha a impressora térmica na lista.
+4. Clique em **Salvar configuração**.
+5. Clique em **Imprimir teste USB** e confirme que saiu papel.
+6. Somente depois de validar a impressão, faça o pareamento no painel administrativo, cole o token do dispositivo e clique em **Conectar ao Sabor do Chef**.
+
+O arquivo de configuração criado ao lado do aplicativo é `printer-config.json`. Não abra esse arquivo pelo navegador; as configurações são feitas na própria janela do aplicativo. Não compartilhe esse arquivo porque ele pode conter o token do dispositivo.
+
+## Recursos
+- Interface gráfica com seleção das impressoras instaladas no Windows.
+- Salvamento local da impressora e do token.
+- Teste de impressão USB sem conexão com a fila.
+- Conexão manual à fila usando a Edge Function existente e Supabase Realtime.
+- Modelos iniciais para delivery (duas vias), retirada, salão, fechamento de comanda e fechamento diário.
+- Confirmação pendente persistida localmente.
+
+## Segurança e custos
+Não contém service_role, não altera tabelas, não cria migrations e não agenda consultas. Enquanto Realtime estiver conectado, não consulta a fila periodicamente. A central só acessa a fila depois que o operador clicar em Conectar. Não ative simultaneamente com a central Android.
+
+## Limitações do teste
+O sucesso da compilação não garante compatibilidade física. É necessário testar impressão, acentuação, corte e os comprovantes reais antes de usar na operação. Ainda é versão de teste, não publicar/ativar em produção.

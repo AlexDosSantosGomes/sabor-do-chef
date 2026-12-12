@@ -439,17 +439,32 @@ header>div{min-width:0}
 
   <section class="panel admin-section-hidden" data-admin-section="printer">
     <h2>Central de impressão</h2>
-    <p class="muted">Conecte o Android que ficará responsável por receber e imprimir automaticamente os pedidos aprovados.</p>
+    <p class="muted">Vincule o aparelho que receberá os pedidos para impressão. Android e Windows têm códigos separados.</p>
     <div style="padding:16px;border:1px solid #e9eaf0;border-radius:14px;background:#fff">
-      <label for="printerDeviceName">Nome do aparelho</label>
+      <h3>Central Android</h3>
+      <label for="printerDeviceName">Nome do aparelho Android</label>
       <input id="printerDeviceName" maxlength="80" value="Central Android" placeholder="Ex.: Android do balcão">
-      <button class="primary" id="generatePrinterCodeBtn" type="button" style="margin-top:14px">Gerar código de conexão</button>
+      <button class="primary" id="generatePrinterCodeBtn" type="button" style="margin-top:14px">Gerar código para Android</button>
       <div id="printerPairMessage" class="message" aria-live="polite"></div>
       <div id="printerCodeWrap" class="hidden" style="margin-top:12px;padding:14px;border-radius:12px;background:#fff8e8;border:1px solid #f0d99b">
-        <strong>Copie este código e cole no aplicativo Android:</strong>
+        <strong>Token do Android — copie para o aplicativo Android:</strong>
         <input id="printerConnectionCode" readonly style="margin-top:8px;font-family:monospace;font-size:13px">
-        <button class="secondary" id="copyPrinterCodeBtn" type="button" style="margin-top:8px">Copiar código</button>
-        <p class="muted" style="margin-bottom:0">O código é exibido somente agora. Guarde-o até salvar a conexão no Android.</p>
+        <button class="secondary" id="copyPrinterCodeBtn" type="button" style="margin-top:8px">Copiar token Android</button>
+        <p class="muted" style="margin-bottom:0">O token é exibido somente nesta tela após a geração. Guarde-o até concluir o pareamento.</p>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding:16px;border:1px solid #e9eaf0;border-radius:14px;background:#fff">
+      <h3>Central Windows</h3>
+      <p class="muted">Use esta opção no computador Windows que ficará conectado à impressora térmica USB.</p>
+      <label for="windowsPrinterDeviceName">Nome do computador</label>
+      <input id="windowsPrinterDeviceName" maxlength="80" value="PC Windows - Sabor do Chef" placeholder="Ex.: PC do caixa">
+      <button class="primary" id="generateWindowsPrinterCodeBtn" type="button" style="margin-top:14px">Gerar token para Windows</button>
+      <div id="windowsPrinterPairMessage" class="message" aria-live="polite"></div>
+      <div id="windowsPrinterCodeWrap" class="hidden" style="margin-top:12px;padding:14px;border-radius:12px;background:#fff8e8;border:1px solid #f0d99b">
+        <strong>Token do Windows — cole na Central de Impressão do PC:</strong>
+        <input id="windowsPrinterConnectionCode" readonly style="margin-top:8px;font-family:monospace;font-size:13px">
+        <button class="secondary" id="copyWindowsPrinterCodeBtn" type="button" style="margin-top:8px">Copiar token Windows</button>
+        <p class="muted" style="margin-bottom:0">O token é exibido somente nesta tela após a geração. Não compartilhe nem envie por mensagem.</p>
       </div>
     </div>
     <div style="margin-top:18px;padding:16px;border:1px solid #e9eaf0;border-radius:14px;background:#fff">
@@ -2238,8 +2253,32 @@ $('generatePrinterCodeBtn').addEventListener('click', async () => {
 $('copyPrinterCodeBtn').addEventListener('click', async () => {
   const code = $('printerConnectionCode').value;
   if (!code) return;
-  try { await navigator.clipboard.writeText(code); showMessage('printerPairMessage', 'Código copiado. Cole-o no aplicativo Android.', 'success'); }
-  catch (_) { $('printerConnectionCode').select(); showMessage('printerPairMessage', 'Selecione e copie o código manualmente.', ''); }
+  try { await navigator.clipboard.writeText(code); showMessage('printerPairMessage', 'Token Android copiado.', 'success'); }
+  catch (_) { $('printerConnectionCode').select(); showMessage('printerPairMessage', 'Selecione e copie o token manualmente.', ''); }
+});
+
+$('generateWindowsPrinterCodeBtn').addEventListener('click', async () => {
+  const button = $('generateWindowsPrinterCodeBtn');
+  const name = $('windowsPrinterDeviceName').value.trim() || 'PC Windows - Sabor do Chef';
+  if (!confirm('Gerar um token exclusivo para ' + name + '?')) return;
+  button.disabled = true;
+  $('windowsPrinterCodeWrap').classList.add('hidden');
+  showMessage('windowsPrinterPairMessage', 'Gerando token seguro para o Windows...');
+  try {
+    const data = await printerAdminRequest({ action: 'admin_pair', name });
+    $('windowsPrinterConnectionCode').value = data.device_token;
+    $('windowsPrinterCodeWrap').classList.remove('hidden');
+    showMessage('windowsPrinterPairMessage', 'Token Windows gerado. Copie e cole na Central de Impressão do PC.', 'success');
+    await refreshPrinterDevices();
+  } catch (error) { showMessage('windowsPrinterPairMessage', 'Não foi possível gerar o token Windows: ' + (error.message || error), 'error'); }
+  finally { button.disabled = false; }
+});
+
+$('copyWindowsPrinterCodeBtn').addEventListener('click', async () => {
+  const code = $('windowsPrinterConnectionCode').value;
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); showMessage('windowsPrinterPairMessage', 'Token Windows copiado.', 'success'); }
+  catch (_) { $('windowsPrinterConnectionCode').select(); showMessage('windowsPrinterPairMessage', 'Selecione e copie o token manualmente.', ''); }
 });
 $('refreshPrinterDevicesBtn').addEventListener('click', refreshPrinterDevices);
 
