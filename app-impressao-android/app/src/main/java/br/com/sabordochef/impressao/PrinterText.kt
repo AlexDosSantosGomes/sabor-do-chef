@@ -21,4 +21,13 @@ object PrinterText {
     )
 
     fun encode(value: String): ByteArray = value.toByteArray(printerCharset)
+
+    // Fonte B com altura dupla: um pouco menor que a fonte A ampliada.
+    fun encodeKitchen(value: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        out.write(byteArrayOf(0x1B, 0x4D, 0x01, 0x1D, 0x21, 0x01))
+        out.write(encode(value))
+        out.write(byteArrayOf(0x1D, 0x21, 0x00, 0x1B, 0x4D, 0x00))
+        return out.toByteArray()
+    }
 }
