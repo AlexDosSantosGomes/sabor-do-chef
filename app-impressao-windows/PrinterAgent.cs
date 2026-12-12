@@ -27,6 +27,9 @@ public sealed class PrinterAgent : IDisposable
     private volatile bool _realtimeConnected;
     private volatile bool _running = true;
 
+    public event Action<string>? StatusChanged;
+    private void ReportStatus(string value) => StatusChanged?.Invoke(value);
+
     public PrinterAgent(PrinterConfig config)
     {
         _config = config;
@@ -39,6 +42,7 @@ public sealed class PrinterAgent : IDisposable
     {
         Console.WriteLine("Sabor do Chef — Central Windows iniciada.");
         Console.WriteLine("Impressora: " + _config.PrinterName);
+        ReportStatus("Central iniciada. Conectando ao Sabor do Chef…");
         var realtime = RealtimeLoopAsync();
         try
         {
@@ -84,6 +88,7 @@ public sealed class PrinterAgent : IDisposable
                     }
                     catch (Exception ex)
                     {
+                        ReportStatus("Falha ao imprimir. Verifique se a impressora está ligada e conectada ao Windows.");
                         Console.Error.WriteLine($"Falha na impressão {jobId}: {ex.Message}");
                         try { await PostAsync(new { action = "fail", job_id = jobId, error = ex.Message }); } catch { }
                         await Task.Delay(8000);
@@ -187,6 +192,7 @@ public sealed class PrinterAgent : IDisposable
                         if (!joined)
                         {
                             joined = true; _realtimeConnected = true; Signal();
+                            ReportStatus("CONECTADA — impressora pronta para receber pedidos.");
                             Console.WriteLine("Realtime conectado; aguardando avisos sem consultas periódicas.");
                             _ = HeartbeatLoopAsync(socket);
                         }
@@ -199,7 +205,11 @@ public sealed class PrinterAgent : IDisposable
             {
                 _realtimeConnected = false;
                 Signal();
-                if (_running) Console.WriteLine("Realtime desconectado; recuperação limitada ativa: " + ex.Message);
+                if (_running)
+                {
+                    ReportStatus("Reconectando ao Sabor do Chef automaticamente…");
+                    Console.WriteLine("Realtime desconectado; recuperação limitada ativa: " + ex.Message);
+                }
             }
             finally { _realtimeConnected = false; _socket = null; }
             if (_running) { await Task.Delay(delay); delay = Math.Min(delay * 2, 60000); }
