@@ -204,7 +204,7 @@ internal static class ReceiptBuilder
             .AppendLine("RETIRADA: " + Money(I(modalities["pickup"])))
             .AppendLine("--------------------------------").AppendLine("RECEBIMENTOS POR PAGAMENTO")
             .AppendLine("PIX: " + Money(I(totals["pix"])))
-            .AppendLine("CARTAO: " + Money(I(totals["card"])))
+            .AppendLine("CARTÃO: " + Money(I(totals["card"])))
             .AppendLine("DINHEIRO: " + Money(I(totals["cash"])));
         if (I(totals["other"]) > 0) b.AppendLine("OUTROS: " + Money(I(totals["other"])));
         b.AppendLine("--------------------------------").AppendLine("TOTAL DE VENDAS: " + Money(total))
