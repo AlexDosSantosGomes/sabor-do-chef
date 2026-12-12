@@ -439,7 +439,6 @@ class PrintService : Service() {
         val notes = order.optString("customer_notes").takeUnless { it == "null" }.orEmpty()
 
         val ticket = buildString {
-            append("SABOR DO CHEF\n")
             append("PEDIDO DO SALÃO\n")
             append("================================\n")
             append("PEDIDO Nº ").append(number).append("\n")
@@ -514,8 +513,7 @@ class PrintService : Service() {
         }
 
         val ticket = StringBuilder()
-            .append("SABOR DO CHEF\n")
-            .append("COMANDA DE PEDIDO\n")
+            
             .append("================================\n")
             .append("              RETIRADA\n")
             .append("================================\n")
