@@ -12,6 +12,7 @@ public sealed class PrinterConfig
     public string PublishableKey { get; set; } = "sb_publishable_JnYedcVNm6Q2tao49qaYzQ_qxjelyqA";
     public string DeviceToken { get; set; } = "";
     public string PrinterName { get; set; } = "";
+    public bool AutoStartWithWindows { get; set; } = true;
 }
 
 public sealed class PrinterAgent : IDisposable
