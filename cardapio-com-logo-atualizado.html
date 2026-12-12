@@ -511,11 +511,17 @@ $('checkout').onsubmit=async e=>{
    '🔗 *Peça novamente pelo nosso cardápio:*',
    'https://cardapiosabordochef.com.br'
   ].filter(Boolean).join('\n');
-  $('success-whatsapp').href='https://wa.me/5521984912563?text='+encodeURIComponent(whatsappMessage);
+  const whatsappUrl='https://wa.me/5521984912563?text='+encodeURIComponent(whatsappMessage);
+  $('success-whatsapp').href=whatsappUrl;
   cart.clear();drawCart();$('checkout').reset();document.querySelectorAll('input[name="order-type"]').forEach(input=>input.checked=false);$('change-area').classList.remove('hidden');$('change-value').classList.add('hidden');updateChangePreview(0);updateReceiveFields();
   document.body.classList.remove('order-screen','customer-screen');
   document.body.classList.add('success-screen');
   window.scrollTo({top:0,behavior:'smooth'});
+  if(orderType==='DELIVERY'){
+   // O pedido já foi gravado; abre o WhatsApp com a confirmação pronta para o cliente enviar.
+   window.location.assign(whatsappUrl);
+   return;
+  }
   await load();
  }catch(err){message(err.message||'Erro ao enviar. Verifique a conexão e tente novamente.')}
  finally{button.disabled=false;button.textContent=(document.querySelector('input[name="order-type"]:checked')?.value==='PICKUP')?'Confirmar retirada':'Confirmar pedido'}
