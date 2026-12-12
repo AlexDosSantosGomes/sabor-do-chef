@@ -23,6 +23,8 @@ import java.time.format.DateTimeFormatter
 import kotlin.concurrent.thread
 
 class PrintService : Service() {
+    private fun cleanItemNotes(value: String): String =
+        Regex("Prato\\\\s*\\\\d+\\\\s*:\\\\s*", RegexOption.IGNORE_CASE).replace(value, "").trim()
     @Volatile private var running = false
     private var worker: Thread? = null
     private var cpuWakeLock: PowerManager.WakeLock? = null
@@ -461,7 +463,7 @@ class PrintService : Service() {
                         .append(item.optString("product_name_snapshot"))
                         .append(" - ").append(brl(lineTotal)).append("\n")
                     accByItem[item.optString("id")]?.forEach { append("  + ").append(it).append("\n") }
-                    val itemNotes = item.optString("notes")
+                    val itemNotes = cleanItemNotes(item.optString("notes"))
                     if (itemNotes.isNotBlank() && itemNotes != "null") {
                         append("  Obs.: ").append(itemNotes).append("\n")
                     }
