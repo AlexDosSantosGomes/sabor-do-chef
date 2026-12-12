@@ -15,7 +15,7 @@ public sealed class MainForm : Form
     private readonly Button _test = new() { Text = "Imprimir teste USB", AutoSize = true };
     private readonly Button _start = new() { Text = "Conectar ao Sabor do Chef", AutoSize = true };
     private readonly CheckBox _autoStart = new() { Text = "Iniciar com o Windows e conectar automaticamente", AutoSize = true, Checked = true };
-    private readonly string _configPath = Path.Combine(AppContext.BaseDirectory, "printer-config.json");
+    private readonly string _configPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SaborDoChef", "printer-config.json");
     private PrinterAgent? _agent;
     private Task? _agentTask;
 
@@ -63,7 +63,7 @@ public sealed class MainForm : Form
 
     private static void ConfigureWindowsStartup(bool enabled)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true)
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true)
             ?? Registry.CurrentUser.CreateSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true);
         if (enabled) key.SetValue("SaborDoChefCentral", "\"" + Application.ExecutablePath + "\"");
         else key.DeleteValue("SaborDoChefCentral", throwOnMissingValue: false);
@@ -83,6 +83,7 @@ public sealed class MainForm : Form
         {
             if (!File.Exists(_configPath))
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(_configPath)!);
                 File.WriteAllText(_configPath, JsonSerializer.Serialize(new PrinterConfig(), new JsonSerializerOptions { WriteIndented = true }));
                 _status.Text = "Configuração inicial criada. Escolha a impressora e salve.";
                 return;
@@ -113,6 +114,7 @@ public sealed class MainForm : Form
         try
         {
             var cfg = CurrentConfig();
+            Directory.CreateDirectory(Path.GetDirectoryName(_configPath)!);
             File.WriteAllText(_configPath, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
             ConfigureWindowsStartup(cfg.AutoStartWithWindows);
             _status.Text = cfg.AutoStartWithWindows ? "Configuração salva. Inicialização e conexão automáticas ativadas." : "Configuração salva nesta pasta. Inicialização automática desativada.";
@@ -146,10 +148,14 @@ public sealed class MainForm : Form
         }
         SaveConfig();
         _agent = new PrinterAgent(cfg);
+        _agent.StatusChanged += status =>
+        {
+            if (IsHandleCreated && !IsDisposed)
+                BeginInvoke(new Action(() => _status.Text = status));
+        };
         _start.Enabled = false;
-        _status.Text = "Conectando ao Sabor do Chef…";
+        _status.Text = "Aplicativo iniciado. Conectando ao Sabor do Chef automaticamente…";
         _agentTask = Task.Run(() => _agent.RunAsync());
-        await Task.Delay(1200);
-        _status.Text = "Central iniciada. Mantenha este aplicativo aberto para receber impressões.";
+        await Task.CompletedTask;
     }
 }
