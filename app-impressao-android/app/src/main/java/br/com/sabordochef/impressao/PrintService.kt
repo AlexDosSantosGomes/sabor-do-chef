@@ -272,8 +272,8 @@ class PrintService : Service() {
                 .append("--------------------------------\n\n\n")
         }
 
-        val cashierCopy = PrinterText.encode(buildCopy("VIA DO CAIXA"))
-        val courierCopy = PrinterText.encode(buildCopy("VIA DO MOTOBOY"))
+        val cashierCopy = PrinterText.encodeKitchen(buildCopy("VIA DO CAIXA"))
+        val courierCopy = PrinterText.encodeKitchen(buildCopy("VIA DO MOTOBOY"))
         val cut = byteArrayOf(0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00)
         val out = java.io.ByteArrayOutputStream()
         out.write(PrinterText.initialize())
@@ -474,7 +474,7 @@ class PrintService : Service() {
             append("--------------------------------\n\n\n")
         }
 
-        val copy = PrinterText.encode(ticket)
+        val copy = PrinterText.encodeKitchen(ticket)
         val cut = byteArrayOf(0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00)
         val out = java.io.ByteArrayOutputStream()
         out.write(PrinterText.initialize())
@@ -556,7 +556,7 @@ class PrintService : Service() {
             .append("PAGAMENTO NA RETIRADA\n")
             .append("\n\n")
 
-        val copy = PrinterText.encode(ticket.toString())
+        val copy = PrinterText.encodeKitchen(ticket.toString())
         val cut = byteArrayOf(0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00)
         val out = java.io.ByteArrayOutputStream()
         out.write(PrinterText.initialize())
