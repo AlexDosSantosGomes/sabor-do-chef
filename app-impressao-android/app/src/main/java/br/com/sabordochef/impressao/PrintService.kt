@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
 
 class PrintService : Service() {
     private fun cleanItemNotes(value: String): String =
-        Regex("Prato\\\\s*\\\\d+\\\\s*:\\\\s*", RegexOption.IGNORE_CASE).replace(value, "").trim()
+        Regex("Prato\\s*\\d+\\s*:\\s*", RegexOption.IGNORE_CASE).replace(value, "").trim()
     @Volatile private var running = false
     private var worker: Thread? = null
     private var cpuWakeLock: PowerManager.WakeLock? = null
