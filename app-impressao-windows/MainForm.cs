@@ -151,7 +151,7 @@ public sealed class MainForm : Form
         _agent.StatusChanged += status =>
         {
             if (IsHandleCreated && !IsDisposed)
-                BeginInvoke(() => _status.Text = status);
+                BeginInvoke(new Action(() => _status.Text = status));
         };
         _start.Enabled = false;
         _status.Text = "Aplicativo iniciado. Conectando ao Sabor do Chef automaticamente…";
