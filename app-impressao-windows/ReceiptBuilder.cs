@@ -17,7 +17,7 @@ internal static class ReceiptBuilder
 
     // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
     // em bobinas de 80 mm para delivery, retirada e salão.
-    private static string LargerKitchenText(string text) => "\x1B\x4D\x01\x1D\x21\x01" + text + "\x1D\x21\x00\x1B\x4D\x00";
+    private static string LargerKitchenText(string text) => "\x1D\x21\x01" + text + "\x1D\x21\x00";
 
     private static string PaymentLabel(string value, string suffix = "")
     {
@@ -95,9 +95,9 @@ internal static class ReceiptBuilder
             _ => PaymentLabel(rawPayment)
         };
 
-        var b = new StringBuilder().AppendLine("SABOR DO CHEF");
+        var b = new StringBuilder();
         if (kind == "DELIVERY") b.AppendLine(title);
-        else if (kind == "PICKUP") b.AppendLine("COMANDA DE PEDIDO").AppendLine("================================").AppendLine("              RETIRADA").AppendLine("================================");
+        else if (kind == "PICKUP") b.AppendLine("================================").AppendLine("              RETIRADA").AppendLine("================================");
         else b.AppendLine("PEDIDO DO SALÃO").AppendLine("================================");
         if (kind == "DELIVERY") b.AppendLine("--------------------------------");
         b.AppendLine($"PEDIDO Nº {S(o["order_number"], "N/I")}");
