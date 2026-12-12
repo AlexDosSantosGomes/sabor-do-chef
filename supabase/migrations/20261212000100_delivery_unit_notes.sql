@@ -84,7 +84,10 @@ begin
    select name,price_cents into v_product_name,v_price_cents from public.products where id=v_product_id;
    v_notes:=null;
    v_notes_by_unit:=case when v_item ? 'notes_by_unit' then v_item->'notes_by_unit' else '[]'::jsonb end;
-   if coalesce(jsonb_typeof(v_notes_by_unit),'')<>'array' or (jsonb_array_length(v_notes_by_unit) not in (0,v_quantity)) then
+   if coalesce(jsonb_typeof(v_notes_by_unit),'')<>'array' then
+     raise exception 'As observações dos pratos estão em formato inválido.';
+   end if;
+   if jsonb_array_length(v_notes_by_unit) not in (0,v_quantity) then
      raise exception 'As observações não correspondem à quantidade de pratos de %.',v_product_name;
    end if;
    for v_unit_index in 1..v_quantity loop
