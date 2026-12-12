@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Printing;
 using System.Text.Json;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace SaborDoChef.WindowsPrinter;
 
@@ -13,6 +14,7 @@ public sealed class MainForm : Form
     private readonly Button _save = new() { Text = "Salvar configuração", AutoSize = true };
     private readonly Button _test = new() { Text = "Imprimir teste USB", AutoSize = true };
     private readonly Button _start = new() { Text = "Conectar ao Sabor do Chef", AutoSize = true };
+    private readonly CheckBox _autoStart = new() { Text = "Iniciar com o Windows e conectar automaticamente", AutoSize = true, Checked = true };
     private readonly string _configPath = Path.Combine(AppContext.BaseDirectory, "printer-config.json");
     private PrinterAgent? _agent;
     private Task? _agentTask;
@@ -37,19 +39,34 @@ public sealed class MainForm : Form
         root.Controls.Add(_printers);
         root.Controls.Add(new Label { Text = "2. Token do dispositivo (cole somente após parear no painel administrativo)", AutoSize = true, Padding = new Padding(0, 14, 0, 4) });
         root.Controls.Add(_token);
+        root.Controls.Add(_autoStart);
         var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Padding = new Padding(0, 14, 0, 4) };
         actions.Controls.AddRange(new Control[] { _save, _test, _start });
         root.Controls.Add(actions);
         root.Controls.Add(new Label { Text = "Status", Font = new Font("Segoe UI", 10, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 14, 0, 2) });
         root.Controls.Add(_status);
-        root.Controls.Add(new Label { Text = "O teste USB imprime apenas uma página de teste. A conexão com a fila real só começa quando você clicar em Conectar.", AutoSize = true, MaximumSize = new Size(550, 0), ForeColor = Color.DimGray, Padding = new Padding(0, 18, 0, 0) });
+        root.Controls.Add(new Label { Text = "Depois de salvar o token e a impressora, o aplicativo pode iniciar junto com o Windows e reconectar automaticamente. Faça primeiro o teste USB.", AutoSize = true, MaximumSize = new Size(550, 0), ForeColor = Color.DimGray, Padding = new Padding(0, 18, 0, 0) });
 
         _save.Click += (_, _) => SaveConfig();
         _test.Click += (_, _) => TestPrinter();
         _start.Click += async (_, _) => await StartAgentAsync();
         LoadPrinters();
         LoadConfig();
+        Shown += async (_, _) =>
+        {
+            var cfg = CurrentConfig();
+            if (cfg.AutoStartWithWindows && !string.IsNullOrWhiteSpace(cfg.PrinterName) && cfg.DeviceToken.Length >= 32)
+                await StartAgentAsync();
+        };
         FormClosing += (_, _) => { _agent?.Dispose(); };
+    }
+
+    private static void ConfigureWindowsStartup(bool enabled)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true)
+            ?? Registry.CurrentUser.CreateSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true);
+        if (enabled) key.SetValue("SaborDoChefCentral", "\"" + Application.ExecutablePath + "\"");
+        else key.DeleteValue("SaborDoChefCentral", throwOnMissingValue: false);
     }
 
     private void LoadPrinters()
@@ -73,6 +90,7 @@ public sealed class MainForm : Form
             var cfg = JsonSerializer.Deserialize<PrinterConfig>(File.ReadAllText(_configPath)) ?? new PrinterConfig();
             if (!string.IsNullOrWhiteSpace(cfg.PrinterName) && _printers.Items.Contains(cfg.PrinterName)) _printers.SelectedItem = cfg.PrinterName;
             _token.Text = cfg.DeviceToken;
+            _autoStart.Checked = cfg.AutoStartWithWindows;
             _status.Text = "Configuração carregada. Faça o teste USB antes de conectar.";
         }
         catch (Exception ex) { _status.Text = "Não foi possível ler a configuração: " + ex.Message; }
@@ -85,6 +103,7 @@ public sealed class MainForm : Form
             : new PrinterConfig();
         cfg.PrinterName = _printers.SelectedItem?.ToString() ?? "";
         cfg.DeviceToken = _token.Text.Trim();
+        cfg.AutoStartWithWindows = _autoStart.Checked;
         return cfg;
     }
 
@@ -93,8 +112,10 @@ public sealed class MainForm : Form
         if (_printers.SelectedItem is null) { _status.Text = "Instale ou selecione a impressora no Windows primeiro."; return; }
         try
         {
-            File.WriteAllText(_configPath, JsonSerializer.Serialize(CurrentConfig(), new JsonSerializerOptions { WriteIndented = true }));
-            _status.Text = "Configuração salva com segurança nesta pasta.";
+            var cfg = CurrentConfig();
+            File.WriteAllText(_configPath, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
+            ConfigureWindowsStartup(cfg.AutoStartWithWindows);
+            _status.Text = cfg.AutoStartWithWindows ? "Configuração salva. Inicialização e conexão automáticas ativadas." : "Configuração salva nesta pasta. Inicialização automática desativada.";
         }
         catch (Exception ex) { _status.Text = "Erro ao salvar: " + ex.Message; }
     }
