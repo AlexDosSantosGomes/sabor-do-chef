@@ -315,7 +315,7 @@ $('sendOrder').addEventListener('click',()=>{
   const category=product&&categories.find(c=>c.id===product.category_id);
   return category&&salonCategoryKey(category.name)==='bebida'&&(cart.get(id)?.units.length||0)>0;
  });
- if(!employeeMode&&!beverageOfferHandled&&!cartAlreadyHasBeverage){
+ if(!beverageOfferHandled&&!cartAlreadyHasBeverage){
   $('beverageOfferStep').classList.remove('hidden');
   $('beveragePickerStep').classList.add('hidden');
   $('beverageOfferModal').classList.remove('hidden');
