@@ -1,29 +1,27 @@
-# Sabor do Chef — Central de impressão Windows
+# Sabor do Chef — Central de Impressão Windows
 
-Primeira versão de desenvolvimento da central para Windows 10/11 e impressora USB instalada no Windows.
+Aplicativo gráfico de teste para Windows 10/11 e impressora térmica USB instalada no Windows.
 
-## Estado
+## Como usar
+1. Extraia todo o ZIP para uma pasta do computador.
+2. Abra **SaborDoChef.WindowsPrinter.exe**. A janela do aplicativo deve permanecer aberta.
+3. Escolha a impressora térmica na lista.
+4. Clique em **Salvar configuração**.
+5. Clique em **Imprimir teste USB** e confirme que saiu papel.
+6. Somente depois de validar a impressão, faça o pareamento no painel administrativo, cole o token do dispositivo e clique em **Conectar ao Sabor do Chef**.
 
-- Cliente HTTP para a Edge Function existente `printer-device-api`.
-- Listener Supabase Realtime no tópico já usado pelo Android (`realtime:printer-queue`).
-- Sem consulta periódica à fila enquanto o Realtime está conectado; recuperação limitada a 15 segundos quando desconectado.
-- Reserva, conclusão e falha usam as ações existentes da API.
-- Persistência local de confirmação pendente para evitar reenviar uma impressão já entregue à impressora após queda de internet.
-- Envio ESC/POS RAW pelo spooler do Windows.
-- Modelos iniciais para delivery, retirada, salão, fechamento de comanda e fechamento diário.
+O arquivo de configuração criado ao lado do aplicativo é `printer-config.json`. Não abra esse arquivo pelo navegador; as configurações são feitas na própria janela do aplicativo. Não compartilhe esse arquivo porque ele pode conter o token do dispositivo.
 
-**Ainda não é versão pronta para operação.** A formatação dos comprovantes precisa ser comparada linha a linha com a versão Android, e o corte automático/acentuação precisam ser validados fisicamente na Goldensky. Não ativar ao mesmo tempo que o Android.
+## Recursos
+- Interface gráfica com seleção das impressoras instaladas no Windows.
+- Salvamento local da impressora e do token.
+- Teste de impressão USB sem conexão com a fila.
+- Conexão manual à fila usando a Edge Function existente e Supabase Realtime.
+- Modelos iniciais para delivery (duas vias), retirada, salão, fechamento de comanda e fechamento diário.
+- Confirmação pendente persistida localmente.
 
-## Configuração
+## Segurança e custos
+Não contém service_role, não altera tabelas, não cria migrations e não agenda consultas. Enquanto Realtime estiver conectado, não consulta a fila periodicamente. A central só acessa a fila depois que o operador clicar em Conectar. Não ative simultaneamente com a central Android.
 
-1. Compilar em um computador Windows com .NET 8 SDK.
-2. Executar uma vez para gerar `printer-config.json`.
-3. No painel administrativo, parear um dispositivo com o nome **Central Windows** e copiar o token retornado uma única vez para `DeviceToken`.
-4. Informar em `PrinterName` o nome exato exibido em Configurações > Impressoras e scanners.
-5. Manter o Android desligado enquanto esta central estiver ativa.
-
-O token é segredo local. Não compartilhar o arquivo `printer-config.json` nem colocá-lo no Git.
-
-## Segurança e custo
-
-O programa não contém chave service_role, não altera tabelas, não cria migrations, não agenda consultas e não faz polling quando o Realtime está saudável. O pareamento usa a API administrativa já existente.
+## Limitações do teste
+O sucesso da compilação não garante compatibilidade física. É necessário testar impressão, acentuação, corte e os comprovantes reais antes de usar na operação. Ainda é versão de teste, não publicar/ativar em produção.
