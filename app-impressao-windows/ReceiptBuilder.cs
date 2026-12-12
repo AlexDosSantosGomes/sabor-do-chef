@@ -14,6 +14,23 @@ internal static class ReceiptBuilder
         ? d.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.GetCultureInfo("pt-BR"))
         : "Data e horário não disponíveis";
     private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
+
+    // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
+    // em bobinas de 80 mm para delivery, retirada e salão.
+    private static string LargerKitchenText(string text) => "\\x1D\\x21\\x01" + text + "\\x1D\\x21\\x00";
+
+    private static string PaymentLabel(string value, string suffix = "")
+    {
+        var normalized = value.Trim().ToUpperInvariant();
+        return normalized switch
+        {
+            "CASH" or "DINHEIRO" => "DINHEIRO" + suffix,
+            "CARD" or "CARTAO" or "CARTÃO" => "CARTÃO" + suffix,
+            "PIX" => "PIX" + suffix,
+            "" => "NÃO INFORMADO",
+            _ => value.Replace("_", " ").ToUpperInvariant() + suffix
+        };
+    }
     // Mesma inicialização do Android: ESC @ + seleção da página PC860 (ESC t 3).
     private static readonly byte[] Init = { 0x1B, 0x40, 0x1B, 0x74, 0x03 };
     private static readonly byte[] Cut = { 0x1B, 0x64, 0x03, 0x1D, 0x56, 0x00 };
@@ -44,18 +61,18 @@ internal static class ReceiptBuilder
             var orderType = S(order["order_type"]);
             if (orderType == "DELIVERY")
             {
-                output.Write(Encode(OrderCopy(job, "VIA DO CAIXA", "DELIVERY")));
+                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO CAIXA", "DELIVERY"))));
                 output.Write(Cut);
-                output.Write(Encode(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY")));
+                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY"))));
             }
             else if (orderType == "PICKUP")
-                output.Write(Encode(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP")));
+                output.Write(Encode(LargerKitchenText(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP"))));
             else
             {
                 output.Write(new byte[] { 0x1B, 0x61, 0x01, 0x1D, 0x21, 0x33 });
                 output.Write(Encode("MESA " + S(order["table_number"], "N/I") + "\n"));
                 output.Write(new byte[] { 0x1D, 0x21, 0x00 });
-                output.Write(Encode(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO")));
+                output.Write(Encode(LargerKitchenText(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO"))));
             }
         }
         output.Write(Cut);
@@ -70,13 +87,13 @@ internal static class ReceiptBuilder
         var total = I(o["total_cents"]);
         var changeFor = I(o["change_for_cents"]);
         var hasChange = S(o["needs_change"]).Equals("true", StringComparison.OrdinalIgnoreCase) || changeFor > total;
-        var payment = S(o["payment_method"], "Pagamento na entrega");
-        if (kind == "DELIVERY")
-            payment = payment.ToUpperInvariant() switch { "CASH" => "Dinheiro na entrega", "PIX" => "Pix na entrega", "CARD" => "Cartão na entrega", _ => payment.Replace("_", " ") };
-        else if (kind == "PICKUP")
-            payment = payment.ToUpperInvariant() switch { "CASH" => "DINHEIRO", "PIX" => "PIX", "CARD" => "CARTÃO", _ => payment.ToUpperInvariant() };
-        else
-            payment = payment.ToUpperInvariant() switch { "DINHEIRO" => "DINHEIRO", "PIX" => "PIX", "CARTAO" or "CARTÃO" => "CARTÃO", _ => payment };
+        var rawPayment = S(o["payment_method"]);
+        var payment = kind switch
+        {
+            "DELIVERY" => PaymentLabel(rawPayment, " NA ENTREGA"),
+            "PICKUP" => PaymentLabel(rawPayment),
+            _ => PaymentLabel(rawPayment)
+        };
 
         var b = new StringBuilder().AppendLine("SABOR DO CHEF");
         if (kind == "DELIVERY") b.AppendLine(title);
