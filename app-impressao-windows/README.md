@@ -7,8 +7,9 @@ Aplicativo gráfico de teste para Windows 10/11 e impressora térmica USB instal
 2. Abra **SaborDoChef.WindowsPrinter.exe**. A janela do aplicativo deve permanecer aberta.
 3. Escolha a impressora térmica na lista.
 4. Clique em **Salvar configuração**.
-5. Clique em **Imprimir teste USB** e confirme que saiu papel.
-6. Somente depois de validar a impressão, faça o pareamento no painel administrativo, cole o token do dispositivo e clique em **Conectar ao Sabor do Chef**.
+5. Marque **Iniciar com o Windows e conectar automaticamente** (opção ativada por padrão) e clique em **Salvar configuração**.
+6. Clique em **Imprimir teste USB** e confirme que saiu papel.
+7. Faça o pareamento no painel administrativo e cole o token do dispositivo. Depois de salvar, a central passa a iniciar com o Windows e conectar automaticamente.
 
 O arquivo de configuração criado ao lado do aplicativo é `printer-config.json`. Não abra esse arquivo pelo navegador; as configurações são feitas na própria janela do aplicativo. Não compartilhe esse arquivo porque ele pode conter o token do dispositivo.
 
@@ -16,12 +17,13 @@ O arquivo de configuração criado ao lado do aplicativo é `printer-config.json
 - Interface gráfica com seleção das impressoras instaladas no Windows.
 - Salvamento local da impressora e do token.
 - Teste de impressão USB sem conexão com a fila.
-- Conexão manual à fila usando a Edge Function existente e Supabase Realtime.
+- Inicialização automática com o Windows e conexão automática quando impressora e token já estiverem configurados.
+- Conexão à fila usando a Edge Function existente e Supabase Realtime.
 - Modelos iniciais para delivery (duas vias), retirada, salão, fechamento de comanda e fechamento diário.
 - Confirmação pendente persistida localmente.
 
 ## Segurança e custos
-Não contém service_role, não altera tabelas, não cria migrations e não agenda consultas. Enquanto Realtime estiver conectado, não consulta a fila periodicamente. A central só acessa a fila depois que o operador clicar em Conectar. Não ative simultaneamente com a central Android.
+Não contém service_role, não altera tabelas, não cria migrations e não agenda consultas. Enquanto Realtime estiver conectado, não consulta a fila periodicamente. A central acessa a fila somente depois de estar configurada com token e impressora. Não ative simultaneamente com a central Android.
 
 ## Limitações do teste
-O sucesso da compilação não garante compatibilidade física. É necessário testar impressão, acentuação, corte e os comprovantes reais antes de usar na operação. Ainda é versão de teste, não publicar/ativar em produção.
+O sucesso da compilação não garante compatibilidade física. É necessário testar impressão, acentuação, corte e os comprovantes reais antes de usar na operação. A compilação precisa ser seguida de teste físico da impressora, acentuação, corte e comprovantes antes de ativar em produção.
