@@ -15,7 +15,7 @@ internal static class ReceiptBuilder
         ? d.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.GetCultureInfo("pt-BR"))
         : "Data e horário não disponíveis";
     private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
-    private static string CleanItemNotes(string value) => Regex.Replace(value, @"Prato\\s*\\d+\\s*:\\s*", "", RegexOptions.IgnoreCase).Trim();
+    private static string CleanItemNotes(string value) => Regex.Replace(value, @"Prato\s*\d+\s*:\s*", "", RegexOptions.IgnoreCase).Trim();
 
     // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
     // em bobinas de 80 mm para delivery, retirada e salão.
