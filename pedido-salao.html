@@ -238,7 +238,7 @@ $('accompCancel').addEventListener('click',closeModal);
 $('accompConfirm').addEventListener('click',()=>{if(!pendingProduct)return;const selected=[...$('accompOptions').querySelectorAll('input:checked')].map(x=>x.value);addUnit(pendingProduct,selected);closeModal()});
 let cartToastTimer=null;
 function showCartToast(message){const toast=$('cartToast');toast.textContent='✓ '+message;toast.classList.add('visible');if(cartToastTimer)clearTimeout(cartToastTimer);cartToastTimer=setTimeout(()=>toast.classList.remove('visible'),2200)}
-function addUnit(p,selected){const x=cart.get(p.id)||{product:p,units:[],notes:''};x.units.push([...selected]);cart.set(p.id,x);$('cartFeedback').textContent=p.name+' adicionado ao carrinho.';renderCart();showCartToast(p.name+' adicionado ao carrinho!')}
+function addUnit(p,selected){const x=cart.get(p.id)||{product:p,units:[]};x.units.push({sides:[...selected],notes:''});cart.set(p.id,x);$('cartFeedback').textContent=p.name+' adicionado ao carrinho.';renderCart();showCartToast(p.name+' adicionado ao carrinho!')}
 function changeQty(id,delta){const x=cart.get(id);if(!x)return;if(delta>0){addProduct(id);return;}x.units.pop();if(!x.units.length)cart.delete(id);renderCart()}
 function renderCart(){
  const rows=[...cart.values()];
@@ -247,7 +247,7 @@ function renderCart(){
  $('cartSection').classList.toggle('hidden',itemCount===0||(employeeMode&&!employeeCartScreenOpen));
  $('cartHeading').textContent='Seu pedido ('+itemCount+' '+(itemCount===1?'item':'itens')+')';
   $('checkoutIdentity').textContent='Cliente: '+customerName+' · Mesa '+tableNumber;
- $('cart').innerHTML=rows.map(x=>'<div class="cart-row"><div><strong>'+esc(x.product.name)+'</strong><div class="muted">'+money(x.product.price_cents*x.units.length)+'</div>'+(isQuentinha(x.product)?x.units.map((s,i)=>s.length?'<div class="unit-detail">Quentinha '+(i+1)+': '+s.map(esc).join(', ')+'</div>':'').join(''):'')+'<label>Observação deste item (opcional)</label><input data-item-note="'+x.product.id+'" maxlength="200" value="'+esc(x.notes||'')+'" placeholder="Ex.: sem cebola"></div><div><button class="minor" data-minus="'+x.product.id+'">−</button> '+x.units.length+' <button data-plus="'+x.product.id+'">+</button></div></div>').join('');
+ $('cart').innerHTML=rows.map(x=>'<div class="cart-row"><div><strong>'+esc(x.product.name)+'</strong><div class="muted">'+money(x.product.price_cents*x.units.length)+'</div>'+x.units.map((unit,i)=>'<div class="salon-unit"><strong>Unidade '+(i+1)+'</strong>'+(isQuentinha(x.product)&&unit.sides.length?'<div class="unit-detail">Acompanhamentos: '+unit.sides.map(esc).join(', ')+'</div>':'')+'<label>Observação desta unidade (opcional)</label><input data-unit-note="'+x.product.id+'" data-unit-index="'+i+'" maxlength="200" value="'+esc(unit.notes||'')+'" placeholder="Ex.: sem cebola"></div>').join('')+'</div><div><button class="minor" data-minus="'+x.product.id+'">−</button> '+x.units.length+' <button data-plus="'+x.product.id+'">+</button></div></div>').join('');
  const total=rows.reduce((sum,x)=>sum+x.product.price_cents*x.units.length,0);$('total').textContent=money(total);
  if(employeeMode){
   $('cartDock').classList.toggle('hidden',itemCount===0||employeeCartScreenOpen);
@@ -260,7 +260,7 @@ function renderCart(){
  }
  $('cart').querySelectorAll('[data-minus]').forEach(b=>b.addEventListener('click',()=>changeQty(b.dataset.minus,-1)));
  $('cart').querySelectorAll('[data-plus]').forEach(b=>b.addEventListener('click',()=>changeQty(b.dataset.plus,1)));
- $('cart').querySelectorAll('[data-item-note]').forEach(input=>input.addEventListener('input',()=>{const item=cart.get(input.dataset.itemNote);if(item)item.notes=input.value;}));
+ $('cart').querySelectorAll('[data-unit-note]').forEach(input=>input.addEventListener('input',()=>{const item=cart.get(input.dataset.unitNote);const unit=item?.units[Number(input.dataset.unitIndex)];if(unit)unit.notes=input.value;}));
 }
 $('paymentMethod').addEventListener('change',()=>{
  const cash=$('paymentMethod').value==='CASH';
@@ -290,7 +290,7 @@ async function submitOrder(){
  if(needsChange&&changeForCents<=total){alert('O valor informado precisa ser maior que o total do pedido.');return;}
  $('sendOrder').disabled=true;$('sendOrder').textContent='Registrando pedido...';
  sessionStorage.setItem(requestStorageKey,requestId);
- const payload=rows.map(x=>({product_id:x.product.id,quantity:x.units.length,notes:x.notes||'',accompaniments_by_unit:isQuentinha(x.product)?x.units:x.units.map(()=>[])}));
+ const payload=rows.flatMap(x=>x.units.map(unit=>({product_id:x.product.id,quantity:1,notes:unit.notes||'',accompaniments_by_unit:[isQuentinha(x.product)?unit.sides:[]]})));
  const args={p_customer_name:customerName.trim(),p_payment_method:payment,p_needs_change:needsChange,p_change_for_cents:changeForCents,p_items:payload,p_customer_notes:$('notes').value.trim(),p_request_id:requestId};
  const result=employeeMode
   ? await db.rpc('create_salon_staff_individual_order',{...args,p_table_id:tableId})
@@ -299,7 +299,7 @@ async function submitOrder(){
  if(result.error){alert(result.error.message);return;}
  const data=result.data||{};
  $('successText').textContent='Pedido nº '+data.order_number+' · Cliente: '+customerName+' · Mesa '+tableNumber+' · Total: '+money(data.total_cents);
- $('successItems').innerHTML='<strong>Itens registrados</strong><ul>'+rows.map(x=>'<li>'+x.units.length+'x '+esc(x.product.name)+' — '+money(x.product.price_cents*x.units.length)+'</li>').join('')+'</ul>';
+ $('successItems').innerHTML='<strong>Itens registrados</strong><ul>'+rows.flatMap(x=>x.units.map((unit,i)=>'<li>'+esc(x.product.name)+(x.units.length>1?' · Unidade '+(i+1):'')+' — '+money(x.product.price_cents)+(unit.notes?' · Obs.: '+esc(unit.notes):'')+'</li>')).join('')+'</ul>';
  $('successMessage').textContent=employeeMode
   ? 'Pedido registrado e enviado para a equipe. O pagamento ficará pendente até o cliente quitar no caixa.'
   : 'Seu pedido foi enviado ao restaurante e já está sendo recebido pela nossa equipe.\n\nAgradecemos pela preferência!\n\nApós consumir, dirija-se ao caixa para realizar o pagamento.';
