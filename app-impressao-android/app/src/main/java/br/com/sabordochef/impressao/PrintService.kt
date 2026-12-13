@@ -244,7 +244,7 @@ class PrintService : Service() {
                         .append(" - ").append(brl(lineTotal)).append("\n")
                     accByItem[item.optString("id")]?.forEach { append("  + ").append(it).append("\n") }
                     val notes = item.optString("notes")
-                    if (notes.isNotBlank() && notes != "null") append("  Obs.: ").append(notes).append("\n")
+                    if (notes.isNotBlank() && notes != "null") append("  ").append(PrinterText.itemNote("(Obs.: $notes)")).append("\n")
                 }
             }
         }
@@ -465,7 +465,7 @@ class PrintService : Service() {
                     accByItem[item.optString("id")]?.forEach { append("  + ").append(it).append("\n") }
                     val itemNotes = cleanItemNotes(item.optString("notes"))
                     if (itemNotes.isNotBlank() && itemNotes != "null") {
-                        append("  Obs.: ").append(itemNotes).append("\n")
+                        append("  ").append(PrinterText.itemNote("(Obs.: $itemNotes)")).append("\n")
                     }
                 }
             }
@@ -538,7 +538,7 @@ class PrintService : Service() {
                     .append(" - R$ ").append(amountFormat.format(lineTotal / 100.0)).append("\n")
                 accByItem[item.optString("id")]?.forEach { ticket.append("  + ").append(it).append("\n") }
                 val notes = item.optString("notes")
-                if (notes.isNotBlank() && notes != "null") ticket.append("  Obs: ").append(notes).append("\n")
+                if (notes.isNotBlank() && notes != "null") ticket.append("  ").append(PrinterText.itemNote("(Obs.: $notes)")).append("\n")
             }
         }
 
