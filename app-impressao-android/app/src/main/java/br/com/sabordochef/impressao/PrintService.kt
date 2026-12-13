@@ -387,7 +387,7 @@ class PrintService : Service() {
                         .append(" — ").append(brl(subtotal)).append("\n")
                     accByItem[item.optString("id")]?.forEach { append("  + ").append(it).append("\n") }
                     val notes = item.optString("notes")
-                    if (notes.isNotBlank() && notes != "null") append("  Obs.: ").append(notes).append("\n")
+                    if (notes.isNotBlank() && notes != "null") append("  ").append(PrinterText.itemNote("(Obs.: $notes)")).append("\n")
                 }
             }
             append("--------------------------------\n")
