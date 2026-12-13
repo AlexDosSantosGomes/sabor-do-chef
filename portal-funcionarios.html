@@ -84,6 +84,20 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 .salon-product-description{font-size:11px;color:var(--muted);line-height:1.35;margin-top:4px;min-height:28px}
 .salon-order-history{border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
 .salon-order-history .source{font-size:11px;font-weight:850;color:var(--red)}
+.salon-manage-tabs{display:flex;gap:7px;overflow-x:auto;padding:3px 0 12px;margin:12px 0;scrollbar-width:thin}
+.salon-manage-tabs button{white-space:nowrap;flex:0 0 auto;padding:9px 13px;font-size:12px;background:#f1f2f5;color:#343944;border:1px solid transparent}
+.salon-manage-tabs button.active{background:#e4e6eb;color:#252832;border-color:#cfd3da}
+.salon-manage-list{display:flex;flex-direction:column;gap:8px}
+.salon-manage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);border-radius:11px;padding:11px 12px;background:#fff}
+.salon-manage-row .muted{margin-top:2px}
+.salon-manage-row button{flex:0 0 auto;padding:9px 12px;font-size:12px}
+.salon-order-options{margin-top:12px}
+.salon-order-options summary{display:inline-flex;align-items:center;justify-content:center;list-style:none;cursor:pointer;border-radius:10px;padding:9px 13px;background:#f1f2f5;color:#343944;font-size:12px;font-weight:800}
+.salon-order-options summary::-webkit-details-marker{display:none}
+.salon-order-options[open] summary{background:#e4e6eb}
+.salon-order-options .actions{margin-top:9px}
+.salon-order-options .actions button{flex:1}
+
 .salon-table-status{font-weight:900}
 .pending-jump{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:16px 0;padding:15px 17px;text-align:left;background:var(--red);color:#fff;border-radius:13px}
 .pending-jump strong{font-size:14px}.pending-count{background:#fff;color:var(--red);border-radius:999px;min-width:30px;padding:4px 9px;text-align:center;font-weight:950}
@@ -199,21 +213,34 @@ async function loadSalonMenuManagement(){
   if(error){$('roleContent').innerHTML='<p class="error">'+safe(error.message)+'</p>';return;}
   salonMenuCache=data||{products:[],accompaniments:[]};
   const products=salonMenuCache.products||[], sides=salonMenuCache.accompaniments||[];
-  const productRows=products.map(p=>'<div class="salon-order-history"><div class="top"><div><strong>'+safe(p.name)+'</strong><div class="muted">'+safe(p.category_name||'Sem categoria')+(p.active?'':' · Desativado')+(!p.available&&!p.active?' · Sem estoque para ativar':'')+'</div></div><button type="button" class="'+(p.active?'danger':'primary')+'" data-salon-product="'+p.id+'" data-active="'+p.active+'" '+(!p.active&&!p.available?'disabled':'')+'>'+(p.active?'Desativar':(!p.available?'Sem estoque':'Ativar'))+'</button></div></div>').join('');
-  const sideRows=sides.map(a=>'<div class="salon-order-history"><div class="top"><div><strong>'+safe(a.name)+'</strong><div class="muted">'+(a.active?'Ativo':'Desativado')+' · aplicado aos produtos vinculados</div></div><button type="button" class="'+(a.active?'danger':'primary')+'" data-salon-side="'+safe(a.name)+'" data-active="'+a.active+'">'+(a.active?'Desativar':'Ativar')+'</button></div></div>').join('');
-  $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromMenu">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalonMenu">Atualizar</button></div><div class="card"><h2>Disponibilidade do cardápio</h2><p class="muted">Você pode ativar ou desativar produtos e acompanhamentos. Esta tela não mostra nem permite alterar o estoque, preços ou cadastros.</p><h3>Produtos</h3>'+(productRows||'<p class="muted">Nenhum produto cadastrado.</p>')+'<h3 style="margin-top:22px">Acompanhamentos</h3>'+(sideRows||'<p class="muted">Nenhum acompanhamento cadastrado.</p>')+'</div>';
+  const categories=[...new Set(products.map(p=>(p.category_name||'Sem categoria').trim()).filter(Boolean))];
+  if(sides.length)categories.push('Acompanhamentos');
+  if(!categories.length)categories.push('Produtos');
+  let activeCategory=categories[0];
+  const renderCategory=()=>{
+    const isSides=activeCategory==='Acompanhamentos';
+    const rows=isSides
+      ? sides.map(a=>'<div class="salon-manage-row"><div><strong>'+safe(a.name)+'</strong><div class="muted">'+(a.active?'Ativo':'Desativado')+' · aplicado aos produtos vinculados</div></div><button type="button" class="secondary" data-salon-side="'+safe(a.name)+'" data-active="'+a.active+'">'+(a.active?'Desativar':'Ativar')+'</button></div>').join('')
+      : products.filter(p=>(p.category_name||'Sem categoria').trim()===activeCategory).map(p=>'<div class="salon-manage-row"><div><strong>'+safe(p.name)+'</strong><div class="muted">'+(p.active?'Ativo':'Desativado')+(!p.available&&!p.active?' · Sem estoque para ativar':'')+'</div></div><button type="button" class="secondary" data-salon-product="'+p.id+'" data-active="'+p.active+'" '+(!p.active&&!p.available?'disabled':'')+'>'+(p.active?'Desativar':(!p.available?'Sem estoque':'Ativar'))+'</button></div>').join('');
+    $('salonManageList').innerHTML=rows||'<p class="muted">Nenhum item nesta categoria.</p>';
+    $('salonManageTabs').querySelectorAll('[data-menu-category]').forEach(btn=>btn.classList.toggle('active',btn.dataset.menuCategory===activeCategory));
+    $('salonManageList').querySelectorAll('[data-salon-product]').forEach(btn=>btn.addEventListener('click',async()=>{
+      btn.disabled=true;
+      const {error}=await supabase.rpc('set_salon_product_active',{p_product_id:btn.dataset.salonProduct,p_active:btn.dataset.active!=='true'});
+      if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
+    }));
+    $('salonManageList').querySelectorAll('[data-salon-side]').forEach(btn=>btn.addEventListener('click',async()=>{
+      btn.disabled=true;
+      const {error}=await supabase.rpc('set_salon_accompaniment_active',{p_name:btn.dataset.salonSide,p_active:btn.dataset.active!=='true'});
+      if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
+    }));
+  };
+  const tabs=categories.map(cat=>'<button type="button" class="'+(cat===activeCategory?'active':'')+'" data-menu-category="'+safe(cat)+'">'+safe(cat)+'</button>').join('');
+  $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromMenu">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalonMenu">Atualizar</button></div><div class="card"><h2>Disponibilidade do cardápio</h2><p class="muted">Selecione uma categoria para ativar ou desativar seus itens. Esta tela não mostra nem permite alterar o estoque, preços ou cadastros.</p><div class="salon-manage-tabs" id="salonManageTabs">'+tabs+'</div><div class="salon-manage-list" id="salonManageList"></div></div>';
   $('backFromMenu').addEventListener('click',()=>{salonCurrentView='tables';loadSalonOverview();});
   $('refreshSalonMenu').addEventListener('click',loadSalonMenuManagement);
-  $('roleContent').querySelectorAll('[data-salon-product]').forEach(btn=>btn.addEventListener('click',async()=>{
-    btn.disabled=true;
-    const {error}=await supabase.rpc('set_salon_product_active',{p_product_id:btn.dataset.salonProduct,p_active:btn.dataset.active!=='true'});
-    if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
-  }));
-  $('roleContent').querySelectorAll('[data-salon-side]').forEach(btn=>btn.addEventListener('click',async()=>{
-    btn.disabled=true;
-    const {error}=await supabase.rpc('set_salon_accompaniment_active',{p_name:btn.dataset.salonSide,p_active:btn.dataset.active!=='true'});
-    if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
-  }));
+  $('salonManageTabs').querySelectorAll('[data-menu-category]').forEach(btn=>btn.addEventListener('click',()=>{activeCategory=btn.dataset.menuCategory;renderCategory();}));
+  renderCategory();
 }
 function renderSalonOrderEditor(data){
   salonEditOrder=data.order;salonEditItems=(data.items||[]).map(i=>({...i,quantity:Number(i.quantity)||1,notes:i.notes||'',accompaniments_by_unit:i.accompaniments_by_unit||[]}));
@@ -248,24 +275,19 @@ async function openSalonOrderEditor(orderId){
   if(error){alert(error.message);return;}renderSalonOrderEditor(data);
 }
 
-function renderSalonOverview(tables,pending,allOrders){
+function renderSalonOverview(tables,pending){
   const paymentLabel=m=>m==='CASH'?'Dinheiro':m==='PIX'?'Pix':m==='CARD'?'Cartão':'Não informado';
-  const statusLabel=o=>o.payment_status==='PAGO'?'PAGO':o.status==='CANCELADO'?'CANCELADO':o.payment_status||o.status||'EM ABERTO';
-  if(salonCurrentView==='pending'||salonCurrentView==='history'){
-    const list=salonCurrentView==='pending'?pending:allOrders;
-    const rows=list.map(o=>{
+  if(salonCurrentView==='pending'){
+    const rows=pending.map(o=>{
       const table=Array.isArray(o.restaurant_tables)?o.restaurant_tables[0]:o.restaurant_tables;
-      const pendingActions=salonCurrentView==='pending'?'<button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button>':'';
-      return '<article class="salon-order-history"><div class="source">'+(salonCurrentView==='pending'?'PAGAMENTO PENDENTE':'PEDIDO · '+safe(statusLabel(o)))+' · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions">'+pendingActions+'<button type="button" class="secondary" data-edit-order="'+o.id+'">Editar pedido</button><button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
+      return '<article class="salon-order-history"><div class="source">PAGAMENTO PENDENTE · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button></div><details class="salon-order-options"><summary>Opções do pedido</summary><div class="actions"><button type="button" class="secondary" data-edit-order="'+o.id+'">Editar pedido</button><button type="button" class="secondary" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></details></article>';
     }).join('');
-    const title=salonCurrentView==='pending'?'Pedidos aguardando pagamento':'Todos os pedidos do salão';
-    $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>'+title+'</h2><p class="muted">'+(salonCurrentView==='pending'?'Confira e confirme a forma realmente recebida no caixa.':'Exclua pedidos de qualquer situação, sem precisar confirmar pagamento.')+'</p></div><span class="pending-count">'+list.length+'</span></div>'+(rows||(salonCurrentView==='pending'?'<p class="muted">Não há pedidos pendentes de pagamento.</p>':'<p class="muted">Não há pedidos do salão.</p>'))+'</div>';
-    $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending,allOrders);});
+    $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>Pedidos aguardando pagamento</h2><p class="muted">Confira e confirme a forma realmente recebida no caixa.</p></div><span class="pending-count">'+pending.length+'</span></div>'+(rows||'<p class="muted">Não há pedidos pendentes de pagamento.</p>')+'</div>';
+    $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
   }else{
     const cards=tables.map(t=>'<button type="button" class="salon-table-tile available" data-table="'+t.id+'" '+(!t.active?'disabled':'')+'><span class="big">MESA '+safe(t.table_number)+'</span><span class="table-state">'+(t.active?'DISPONÍVEL':'DESATIVADA')+'</span></button>').join('');
-    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goAllSalonOrders"><strong>HISTÓRICO / EDITAR / EXCLUIR PEDIDOS</strong><span class="pending-count">'+allOrders.length+'</span></button><button type="button" class="pending-jump" id="goSalonMenu"><strong>ATIVAR / DESATIVAR PRODUTOS E ACOMPANHAMENTOS</strong><span class="pending-count">⚙</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
-    $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending,allOrders);});
-    $('goAllSalonOrders').addEventListener('click',()=>{salonCurrentView='history';renderSalonOverview(tables,pending,allOrders);});
+    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goSalonMenu"><strong>ATIVAR / DESATIVAR PRODUTOS E ACOMPANHAMENTOS</strong><span class="pending-count">⚙</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
+    $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
     $('goSalonMenu').addEventListener('click',loadSalonMenuManagement);
     $('roleContent').querySelectorAll('[data-table]').forEach(btn=>btn.addEventListener('click',()=>{
       if(btn.disabled)return;
@@ -294,27 +316,23 @@ function renderSalonOverview(tables,pending,allOrders){
 }
 async function loadSalonOverview(){
   if(!$('roleContent').innerHTML.trim()) $('roleContent').innerHTML='<p class="muted">Carregando mesas e pagamentos pendentes...</p>';
-  const [tr,pr,ar]=await Promise.all([
+  const [tr,pr]=await Promise.all([
     supabase.from('restaurant_tables').select('id,table_number,active').order('table_number'),
     supabase.from('orders')
       .select('id,order_number,customer_name,table_id,payment_method,payment_status,total_cents,created_at,customer_notes,restaurant_tables(table_number)')
       .eq('order_type','SALAO').eq('payment_status','PENDENTE').neq('status','CANCELADO')
-      .order('created_at',{ascending:true}).limit(100),
-    supabase.from('orders')
-      .select('id,order_number,customer_name,table_id,payment_method,payment_status,status,total_cents,created_at,customer_notes,restaurant_tables(table_number)')
-      .eq('order_type','SALAO').order('created_at',{ascending:false}).limit(100)
+      .order('created_at',{ascending:true}).limit(100)
   ]);
-  if(tr.error)throw tr.error;if(pr.error)throw pr.error;if(ar.error)throw ar.error;
-  const tables=tr.data||[],pending=pr.data||[],allOrders=ar.data||[];
+  if(tr.error)throw tr.error;if(pr.error)throw pr.error;
+  const tables=tr.data||[],pending=pr.data||[];
   if(!salonRealtimeChannel){
     salonRealtimeChannel=supabase.channel('salon-individual-orders-live')
       .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{if($('roleContent')?.dataset?.salonMode==='true')loadSalonOverview().catch(e=>message('portalMessage',e.message||'Falha ao atualizar salão.','error'));})
       .subscribe();
   }
   $('roleContent').dataset.salonMode='true';
-  renderSalonOverview(tables,pending,allOrders);
+  renderSalonOverview(tables,pending);
 }
-
 async function loadDeliveryOrders(){
   const {data:orders,error}=await supabase.from('orders')
     .select('id,order_number,order_type,status,customer_name,customer_phone,delivery_address,payment_method,total_cents,needs_change,change_for_cents,customer_notes,cancellation_reason,created_at,order_items(id,product_name_snapshot,unit_price_cents,quantity,notes)')
