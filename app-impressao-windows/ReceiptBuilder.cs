@@ -56,7 +56,7 @@ internal static class ReceiptBuilder
 
     // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
     // em bobinas de 80 mm para delivery, retirada e salão.
-    private static string LargerKitchenText(string text) => "\x1B\x4D\x01\x1D\x21\x01" + text + "\x1D\x21\x00\x1B\x4D\x00";
+    private static string LargerKitchenText(string text) => "\x1D\x21\x01" + text + "\x1D\x21\x00";
 
     private static string PaymentLabel(string value, string suffix = "")
     {
