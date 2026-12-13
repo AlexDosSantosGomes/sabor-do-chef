@@ -221,7 +221,7 @@ async function loadSalonMenuManagement(){
   salonMenuCache=data||{products:[],accompaniments:[]};
   const products=salonMenuCache.products||[], sides=salonMenuCache.accompaniments||[];
   const categories=[...new Set(products.map(p=>(p.category_name||'Sem categoria').trim()).filter(Boolean))];
-  if(sides.length)categories.push('Acompanhamentos');
+  if(!categories.includes('Acompanhamentos'))categories.push('Acompanhamentos');
   if(!categories.length)categories.push('Produtos');
   let activeCategory=categories[0];
   const renderCategory=()=>{
