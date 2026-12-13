@@ -189,6 +189,65 @@ function showPassword(){ $('loginScreen').classList.add('hidden');$('portalScree
 function showPortal(){ $('loginScreen').classList.add('hidden');$('portalScreen').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
 function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let salonCurrentView='tables';
+
+let salonMenuCache=null;
+let salonEditOrder=null;
+let salonEditItems=[];
+async function loadSalonMenuManagement(){
+  $('roleContent').innerHTML='<p class="muted">Carregando disponibilidade do cardápio...</p>';
+  const {data,error}=await supabase.rpc('get_salon_staff_menu');
+  if(error){$('roleContent').innerHTML='<p class="error">'+safe(error.message)+'</p>';return;}
+  salonMenuCache=data||{products:[],accompaniments:[]};
+  const products=salonMenuCache.products||[], sides=salonMenuCache.accompaniments||[];
+  const productRows=products.map(p=>'<div class="salon-order-history"><div class="top"><div><strong>'+safe(p.name)+'</strong><div class="muted">'+safe(p.category_name||'Sem categoria')+'</div></div><button type="button" class="'+(p.active?'danger':'primary')+'" data-salon-product="'+p.id+'" data-active="'+p.active+'">'+(p.active?'Desativar':'Ativar')+'</button></div></div>').join('');
+  const sideRows=sides.map(a=>'<div class="salon-order-history"><div class="top"><div><strong>'+safe(a.name)+'</strong><div class="muted">'+(a.active?'Ativo':'Desativado')+' · aplicado aos produtos vinculados</div></div><button type="button" class="'+(a.active?'danger':'primary')+'" data-salon-side="'+safe(a.name)+'" data-active="'+a.active+'">'+(a.active?'Desativar':'Ativar')+'</button></div></div>').join('');
+  $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromMenu">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalonMenu">Atualizar</button></div><div class="card"><h2>Disponibilidade do cardápio</h2><p class="muted">Você pode ativar ou desativar produtos e acompanhamentos. Esta tela não mostra nem permite alterar o estoque, preços ou cadastros.</p><h3>Produtos</h3>'+(productRows||'<p class="muted">Nenhum produto cadastrado.</p>')+'<h3 style="margin-top:22px">Acompanhamentos</h3>'+(sideRows||'<p class="muted">Nenhum acompanhamento cadastrado.</p>')+'</div>';
+  $('backFromMenu').addEventListener('click',()=>{salonCurrentView='tables';loadSalonOverview();});
+  $('refreshSalonMenu').addEventListener('click',loadSalonMenuManagement);
+  $('roleContent').querySelectorAll('[data-salon-product]').forEach(btn=>btn.addEventListener('click',async()=>{
+    btn.disabled=true;
+    const {error}=await supabase.rpc('set_salon_product_active',{p_product_id:btn.dataset.salonProduct,p_active:btn.dataset.active!=='true'});
+    if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
+  }));
+  $('roleContent').querySelectorAll('[data-salon-side]').forEach(btn=>btn.addEventListener('click',async()=>{
+    btn.disabled=true;
+    const {error}=await supabase.rpc('set_salon_accompaniment_active',{p_name:btn.dataset.salonSide,p_active:btn.dataset.active!=='true'});
+    if(error){alert(error.message);btn.disabled=false;return;} await loadSalonMenuManagement();
+  }));
+}
+function renderSalonOrderEditor(data){
+  salonEditOrder=data.order;salonEditItems=(data.items||[]).map(i=>({...i,quantity:Number(i.quantity)||1,notes:i.notes||'',accompaniments_by_unit:i.accompaniments_by_unit||[]}));
+  const products=salonMenuCache?.products||[];
+  const rows=salonEditItems.map((i,index)=>'<div class="salon-order-history" data-edit-row="'+index+'"><strong>'+safe(i.product_name)+'</strong><div class="actions"><label style="flex:1">Quantidade<input type="number" min="1" max="20" value="'+i.quantity+'" data-edit-qty="'+index+'"></label><button type="button" class="danger" data-edit-remove="'+index+'">Remover item</button></div><label>Observação do item<input value="'+safe(i.notes)+'" maxlength="200" data-edit-notes="'+index+'"></label><div class="muted">Acompanhamentos atuais serão mantidos nas unidades existentes.</div></div>').join('');
+  const options=products.filter(p=>p.active&&p.available).map(p=>'<option value="'+p.id+'">'+safe(p.name)+'</option>').join('');
+  $('roleContent').insertAdjacentHTML('beforeend','<div class="payment-confirm-overlay" id="salonEditOverlay"><div class="payment-confirm-card"><h2>Editar pedido #'+safe(data.order.order_number)+'</h2><label>Nome do cliente<input id="editSalonCustomer" maxlength="100" value="'+safe(data.order.customer_name||'')+'"></label><label>Observação geral<textarea id="editSalonNotes" maxlength="300" rows="2">'+safe(data.order.customer_notes||'')+'</textarea></label><h3>Itens do pedido</h3><div id="editSalonItems">'+(rows||'<p class="muted">Nenhum item. Adicione um produto.</p>')+'</div><label>Adicionar produto<select id="editSalonAddProduct"><option value="">Selecione um produto ativo</option>'+options+'</select></label><button type="button" class="secondary" id="editSalonAddBtn">Adicionar produto</button><p class="muted">Os acompanhamentos já registrados serão preservados. Novos itens entram sem acompanhamento, que poderá ser escolhido em um novo pedido.</p><div class="payment-confirm-actions"><button type="button" class="secondary" id="cancelSalonEdit">Cancelar</button><button type="button" class="primary" id="saveSalonEdit">Salvar alterações</button></div></div></div>');
+  const overlay=$('salonEditOverlay');
+  $('cancelSalonEdit').addEventListener('click',()=>overlay.remove());
+  $('editSalonItems').querySelectorAll('[data-edit-qty]').forEach(el=>el.addEventListener('change',()=>{const i=Number(el.dataset.editQty);salonEditItems[i].quantity=Math.max(1,Math.min(20,Number(el.value)||1));el.value=salonEditItems[i].quantity;}));
+  $('editSalonItems').querySelectorAll('[data-edit-notes]').forEach(el=>el.addEventListener('input',()=>{salonEditItems[Number(el.dataset.editNotes)].notes=el.value;}));
+  $('editSalonItems').querySelectorAll('[data-edit-remove]').forEach(el=>el.addEventListener('click',()=>{salonEditItems.splice(Number(el.dataset.editRemove),1);overlay.remove();renderSalonOrderEditor({...data,items:salonEditItems});}));
+  $('editSalonAddBtn').addEventListener('click',()=>{
+    const id=$('editSalonAddProduct').value,p=products.find(x=>x.id===id);if(!p){alert('Selecione um produto.');return;}
+    const existing=salonEditItems.find(x=>x.product_id===id);
+    if(existing){existing.quantity=Math.min(20,existing.quantity+1);}else salonEditItems.push({product_id:id,product_name:p.name,quantity:1,notes:'',accompaniments_by_unit:[]});
+    overlay.remove();renderSalonOrderEditor({...data,items:salonEditItems});
+  });
+  $('saveSalonEdit').addEventListener('click',async()=>{
+    const customer=$('editSalonCustomer').value.trim(),notes=$('editSalonNotes').value.trim();
+    if(customer.length<2){alert('Informe o nome do cliente.');return;} if(!salonEditItems.length){alert('O pedido precisa ter pelo menos um item.');return;}
+    const btn=$('saveSalonEdit');btn.disabled=true;btn.textContent='Salvando...';
+    const payload=salonEditItems.map(i=>({product_id:i.product_id,quantity:i.quantity,notes:i.notes||'',accompaniments_by_unit:(i.accompaniments_by_unit||[]).slice(0,i.quantity)}));
+    const {error}=await supabase.rpc('edit_salon_order',{p_order_id:data.order.id,p_customer_name:customer,p_customer_notes:notes,p_items:payload});
+    if(error){alert(error.message);btn.disabled=false;btn.textContent='Salvar alterações';return;}
+    overlay.remove();await loadSalonOverview();
+  });
+}
+async function openSalonOrderEditor(orderId){
+  if(!salonMenuCache){const {data,error}=await supabase.rpc('get_salon_staff_menu');if(error){alert(error.message);return;}salonMenuCache=data;}
+  const {data,error}=await supabase.rpc('get_salon_order_for_edit',{p_order_id:orderId});
+  if(error){alert(error.message);return;}renderSalonOrderEditor(data);
+}
+
 function renderSalonOverview(tables,pending,allOrders){
   const paymentLabel=m=>m==='CASH'?'Dinheiro':m==='PIX'?'Pix':m==='CARD'?'Cartão':'Não informado';
   const statusLabel=o=>o.payment_status==='PAGO'?'PAGO':o.status==='CANCELADO'?'CANCELADO':o.payment_status||o.status||'EM ABERTO';
@@ -197,7 +256,7 @@ function renderSalonOverview(tables,pending,allOrders){
     const rows=list.map(o=>{
       const table=Array.isArray(o.restaurant_tables)?o.restaurant_tables[0]:o.restaurant_tables;
       const pendingActions=salonCurrentView==='pending'?'<button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button>':'';
-      return '<article class="salon-order-history"><div class="source">'+(salonCurrentView==='pending'?'PAGAMENTO PENDENTE':'PEDIDO · '+safe(statusLabel(o)))+' · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions">'+pendingActions+'<button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
+      return '<article class="salon-order-history"><div class="source">'+(salonCurrentView==='pending'?'PAGAMENTO PENDENTE':'PEDIDO · '+safe(statusLabel(o)))+' · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions">'+pendingActions+'<button type="button" class="secondary" data-edit-order="'+o.id+'">Editar pedido</button><button type="button" class="danger" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></article>';
     }).join('');
     const title=salonCurrentView==='pending'?'Pedidos aguardando pagamento':'Todos os pedidos do salão';
     $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>'+title+'</h2><p class="muted">'+(salonCurrentView==='pending'?'Confira e confirme a forma realmente recebida no caixa.':'Exclua pedidos de qualquer situação, sem precisar confirmar pagamento.')+'</p></div><span class="pending-count">'+list.length+'</span></div>'+(rows||(salonCurrentView==='pending'?'<p class="muted">Não há pedidos pendentes de pagamento.</p>':'<p class="muted">Não há pedidos do salão.</p>'))+'</div>';
@@ -207,12 +266,14 @@ function renderSalonOverview(tables,pending,allOrders){
     $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goAllSalonOrders"><strong>HISTÓRICO / EXCLUIR PEDIDOS</strong><span class="pending-count">'+allOrders.length+'</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
     $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending,allOrders);});
     $('goAllSalonOrders').addEventListener('click',()=>{salonCurrentView='history';renderSalonOverview(tables,pending,allOrders);});
+    $('goSalonMenu').addEventListener('click',loadSalonMenuManagement);
     $('roleContent').querySelectorAll('[data-table]').forEach(btn=>btn.addEventListener('click',()=>{
       if(btn.disabled)return;
       location.href='./pedido-salao.html?funcionario=1&mesa_id='+encodeURIComponent(btn.dataset.table);
     }));
   }
   $('refreshSalon').addEventListener('click',()=>loadSalonOverview());
+  $('roleContent').querySelectorAll('[data-edit-order]').forEach(btn=>btn.addEventListener('click',()=>openSalonOrderEditor(btn.dataset.editOrder)));
   $('roleContent').querySelectorAll('[data-delete-order]').forEach(btn=>btn.addEventListener('click',async()=>{
     if(!confirm('Excluir definitivamente o pedido #'+btn.dataset.orderNumber+'? Essa ação não pode ser desfeita.'))return;
     btn.disabled=true;btn.textContent='Excluindo...';
