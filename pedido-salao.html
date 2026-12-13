@@ -96,15 +96,25 @@ async function initQrMode(){
  $('cartDock').addEventListener('click',()=>$('cartSection').scrollIntoView({behavior:'smooth',block:'start'}));
 }
 async function loadMenuData(){
- const [pr,cr,ar]=await Promise.all([
-  db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name'),
-  db.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
-  db.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order')
- ]);
- if(pr.error||cr.error||ar.error)throw (pr.error||cr.error||ar.error);
- categories=cr.data||[];products=pr.data||[];
+ let productRows=[],categoryRows=[],accompanimentRows=[];
+ if(employeeMode){
+  const {data,error}=await db.rpc('get_salon_order_menu');
+  if(error)throw error;
+  productRows=(data?.products||[]).map(p=>({...p,stock_quantity:p.available?20:0}));
+  categoryRows=data?.categories||[];
+  accompanimentRows=data?.accompaniments||[];
+ }else{
+  const [pr,cr,ar]=await Promise.all([
+   db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name'),
+   db.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
+   db.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order')
+  ]);
+  if(pr.error||cr.error||ar.error)throw (pr.error||cr.error||ar.error);
+  productRows=pr.data||[];categoryRows=cr.data||[];accompanimentRows=ar.data||[];
+ }
+ categories=categoryRows;products=productRows;
  accompaniments.clear();
- (ar.data||[]).forEach(a=>{if(!accompaniments.has(a.product_id))accompaniments.set(a.product_id,[]);accompaniments.get(a.product_id).push(a.name)});
+ accompanimentRows.forEach(a=>{if(!accompaniments.has(a.product_id))accompaniments.set(a.product_id,[]);accompaniments.get(a.product_id).push(a.name)});
  $('categoryFilter').innerHTML='<option value="">Todas as categorias</option>'+categories.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
  renderProducts();
 }
