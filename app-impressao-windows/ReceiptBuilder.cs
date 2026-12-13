@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace SaborDoChef.WindowsPrinter;
 
@@ -13,7 +14,45 @@ internal static class ReceiptBuilder
     private static string Date(string? value) => DateTimeOffset.TryParse(value, out var d)
         ? d.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.GetCultureInfo("pt-BR"))
         : "Data e horário não disponíveis";
-    private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
+    private const string ItemNoteStart = "\u001FITEM_NOTE_BOLD_START\u001F";
+    private const string ItemNoteEnd = "\u001FITEM_NOTE_BOLD_END\u001F";
+    private static string CleanItemNotes(string value) =>
+        Regex.Replace(value, @"Prato\s*\d+\s*:\s*", "", RegexOptions.IgnoreCase).Trim();
+
+    // Só o trecho marcado como observação individual do prato recebe negrito e maiúsculas.
+    // Os comandos ESC/POS são enviados como bytes reais, sem alterar o restante da comanda.
+    private static byte[] Encode(string text)
+    {
+        using var output = new MemoryStream();
+        var position = 0;
+        while (position < text.Length)
+        {
+            var start = text.IndexOf(ItemNoteStart, position, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                output.Write(PrinterEncoding.GetBytes(text[position..]));
+                break;
+            }
+
+            output.Write(PrinterEncoding.GetBytes(text[position..start]));
+            var contentStart = start + ItemNoteStart.Length;
+            var end = text.IndexOf(ItemNoteEnd, contentStart, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                output.Write(PrinterEncoding.GetBytes(text[start..]));
+                break;
+            }
+
+            output.Write(new byte[] { 0x1B, 0x45, 0x01 });
+            output.Write(PrinterEncoding.GetBytes(text[contentStart..end].ToUpper(new CultureInfo("pt-BR"))));
+            output.Write(new byte[] { 0x1B, 0x45, 0x00 });
+            position = end + ItemNoteEnd.Length;
+        }
+        return output.ToArray();
+    }
+
+    private static string BoldItemNote(string note) =>
+        ItemNoteStart + "(Obs.: " + note + ")" + ItemNoteEnd;
 
     // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
     // em bobinas de 80 mm para delivery, retirada e salão.
@@ -140,8 +179,8 @@ internal static class ReceiptBuilder
             b.AppendLine(line);
             foreach (var a in acc.OfType<JsonObject>().Where(x => S(x["order_item_id"]) == id))
                 b.AppendLine("  + " + S(a["accompaniment_name"]));
-            var itemNotes = S(item["notes"]);
-            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null") b.AppendLine("  Obs.: " + itemNotes);
+            var itemNotes = CleanItemNotes(S(item["notes"]));
+            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null") b.AppendLine("  " + BoldItemNote(itemNotes));
         }
         if (kind == "PICKUP" && hasChange)
             b.AppendLine("--------------------------------").AppendLine($"Vai pagar com: {Money(changeFor)}").AppendLine($"Troco: {Money(changeFor-total)}");
@@ -175,7 +214,7 @@ internal static class ReceiptBuilder
                 var id = S(item["id"]); var qty = I(item["quantity"]);
                 b.AppendLine($"{qty}x {S(item["product_name_snapshot"])} — {Money(I(item["unit_price_cents"])*qty)}");
                 foreach (var a in acc.OfType<JsonObject>().Where(x => S(x["order_item_id"]) == id)) b.AppendLine("  + " + S(a["accompaniment_name"]));
-                var note = S(item["notes"]); if (!string.IsNullOrWhiteSpace(note) && note != "null") b.AppendLine("  Obs.: " + note);
+                var note = CleanItemNotes(S(item["notes"])); if (!string.IsNullOrWhiteSpace(note) && note != "null") b.AppendLine("  " + BoldItemNote(note));
             }
             var notes = S(ord["customer_notes"]); if (!string.IsNullOrWhiteSpace(notes) && notes != "null") b.AppendLine("Obs.: " + notes);
         }
