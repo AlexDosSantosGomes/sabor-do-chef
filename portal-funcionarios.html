@@ -393,7 +393,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
     '<p><strong>Valor inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
     '<form id="cashRegisterCloseForm"><label for="cashRegisterCounted">Dinheiro contado no caixa (R$)</label>'+
-    '<input id="cashRegisterCounted" type="number" min="0" step="0.01" required placeholder="Ex.: 250,00">'+
+    '<input id="cashRegisterCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Ex.: diferença conferida com o gerente">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">Ao fechar, o sistema compara o dinheiro contado com o valor inicial mais as vendas em dinheiro recebidas por este login.</p>'+
@@ -414,7 +414,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
   }else{
    area.innerHTML='<h2>Abertura de caixa</h2><p class="muted">Informe quanto dinheiro está entrando no caixa no início do turno. A abertura ficará vinculada ao seu login.</p>'+
     '<form id="cashRegisterOpenForm"><label for="cashRegisterOpening">Dinheiro inicial (R$)</label>'+
-    '<input id="cashRegisterOpening" type="number" min="0" step="0.01" required placeholder="Ex.: 100,00">'+
+    '<input id="cashRegisterOpening" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
     '<button class="primary" type="submit">Abrir meu caixa</button></form>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
    $('cashRegisterOpenForm').addEventListener('submit',async e=>{
