@@ -397,8 +397,8 @@ async function loadDeliveryOrders(){
 }
 
 
-async function loadCompanyModule(role){
- const admin=role==='ADMIN';
+async function loadCompanyModule(role,launchOnly=false){
+ const admin=role==='ADMIN'&&!launchOnly;
  $('roleContent').innerHTML='<p class="muted">Carregando convênios e empresas...</p>';
  try{
   const money=c=>cashMoney(c);
@@ -432,7 +432,7 @@ async function loadCompanyModule(role){
     }catch(err){$('companyConsumptionFeedback').textContent=err.message||'Não foi possível registrar o consumo.';$('companyConsumptionFeedback').className='message error';}
     finally{btn.disabled=false;}
    });
-   $('backCompanyOrders').addEventListener('click',()=>role==='SALON'?loadSalonOverview():loadDeliveryOrders());
+   $('backCompanyOrders').addEventListener('click',()=>role==='SALON'?loadSalonOverview():role==='ADMIN'?loadCompanyModule('ADMIN'):loadDeliveryOrders());
    return;
   }
 
@@ -565,9 +565,10 @@ async function startSession(user){
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
     try{await loadCashRegisterArea(role,user.id);}catch(cashError){$('cashRegisterArea').textContent='Não foi possível carregar o caixa: '+(cashError.message||cashError);}
     if(role==='ADMIN'){
-      $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p><p><button class="primary" id="adminCompanyModule" type="button">Convênios e empresas</button></p>';
+      $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p><p><button class="primary" id="adminCompanyModule" type="button">Convênios e empresas</button></p><p><button class="primary" id="adminFiado" type="button">FIADO</button></p>';
       $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());
       $('adminCompanyModule').addEventListener('click',()=>loadCompanyModule('ADMIN'));
+      $('adminFiado').addEventListener('click',()=>loadCompanyModule('ADMIN',true));
     }else if(role==='SALON'){
       await loadSalonOverview();
     }else if(role==='DELIVERY'){
