@@ -104,6 +104,9 @@ begin
     select name, price_cents, stock_quantity, active
       into v_name, v_price, v_stock, v_active
       from public.products where id = v_product_id for update;
+    if not found then
+      raise exception 'Produto indisponível ou estoque insuficiente: %.', coalesce(v_name,'produto');
+    end if;
     select coalesce(sum((x->>'quantity')::integer),0)::integer
       into v_total_product_qty
       from jsonb_array_elements(p_items) x
@@ -111,7 +114,7 @@ begin
     if v_total_product_qty > 20 then
       raise exception 'A quantidade total de cada produto deve ser de no máximo 20 unidades.';
     end if;
-    if not found or v_active is not true or v_stock < v_total_product_qty then
+    if v_active is not true or v_stock < v_total_product_qty then
       raise exception 'Produto indisponível ou estoque insuficiente: %.', coalesce(v_name,'produto');
     end if;
 
