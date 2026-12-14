@@ -362,10 +362,14 @@ async function loadSalonOverview(){
   renderSalonOverview(tables,pending);
 }
 async function loadDeliveryOrders(){
+  // Exibe o acesso ao FIADO imediatamente, sem depender do carregamento dos pedidos.
+  $('roleContent').innerHTML='<div class="top"><h2>Pedidos de entrega e retirada</h2><button class="secondary" id="refreshDelivery">Atualizar</button></div><button type="button" class="pending-jump" id="launchCompanyMeals"><strong>FIADO</strong><span class="pending-count">R$ 15/refeição</span></button><p class="muted">Lançar refeição na conta da empresa, separado dos pedidos e do caixa.</p><div id="deliveryOrdersList"><p class="muted">Carregando pedidos...</p></div>';
+  $('refreshDelivery').addEventListener('click',loadDeliveryOrders);
+  $('launchCompanyMeals').addEventListener('click',()=>loadCompanyModule('DELIVERY'));
   const {data:orders,error}=await supabase.from('orders')
     .select('id,order_number,order_type,status,customer_name,customer_phone,delivery_address,payment_method,total_cents,needs_change,change_for_cents,customer_notes,cancellation_reason,created_at,order_items(id,product_name_snapshot,unit_price_cents,quantity,notes)')
     .in('order_type',['DELIVERY','PICKUP']).order('created_at',{ascending:false}).limit(60);
-  if(error) throw error;
+  if(error){$('deliveryOrdersList').innerHTML='<p class="error">Não foi possível carregar os pedidos: '+safe(error.message)+'</p>';return;}
   const money=c=>((Number(c||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
   const cards=(orders||[]).map(o=>{
     const items=(o.order_items||[]).map(i=>'<li>'+safe(i.quantity)+'x '+safe(i.product_name_snapshot)+' — '+money(i.unit_price_cents*i.quantity)+(i.notes?'<br><small>'+safe(i.notes)+'</small>':'')+'</li>').join('');
@@ -374,9 +378,7 @@ async function loadDeliveryOrders(){
     const buttons=(pending?'<button class="primary" data-action="APPROVE" data-id="'+o.id+'">Aceitar pedido</button><button class="danger" data-action="REJECT" data-id="'+o.id+'">Recusar</button>':approved?'<button class="primary" data-action="DELIVER" data-id="'+o.id+'">'+(o.order_type==='PICKUP'?'Marcar como retirado':'Marcar como entregue')+'</button>':'')+'<button class="danger" data-action="DELETE" data-id="'+o.id+'" data-number="'+safe(o.order_number)+'">Excluir pedido</button>';
     return '<article class="order-card"><div class="top"><strong>Pedido #'+safe(o.order_number)+' · '+(o.order_type==='PICKUP'?'Retirada':'Entrega')+'</strong><span class="pill '+(o.status==='CANCELADO'?'closed':'')+'">'+safe(o.status)+'</span></div><p><strong>'+safe(o.customer_name||'Cliente')+'</strong> · '+safe(o.customer_phone||'')+'</p><p class="muted">'+safe(o.delivery_address||'Retirada no local')+'</p><ul>'+items+'</ul><p><strong>Total: '+money(o.total_cents)+'</strong></p>'+(o.needs_change?'<p>Troco para: '+money(o.change_for_cents)+'</p>':'')+(o.customer_notes?'<p>Observação: '+safe(o.customer_notes)+'</p>':'')+(o.cancellation_reason?'<p>Motivo: '+safe(o.cancellation_reason)+'</p>':'')+'<p class="muted">'+new Date(o.created_at).toLocaleString('pt-BR')+'</p><div class="actions">'+buttons+'</div></article>';
   }).join('');
-  $('roleContent').innerHTML='<div class="top"><h2>Pedidos de entrega e retirada</h2><button class="secondary" id="refreshDelivery">Atualizar</button></div><button type="button" class="pending-jump" id="launchCompanyMeals"><strong>LANÇAR REFEIÇÃO DE EMPRESA</strong><span class="pending-count">R$ 15</span></button><p class="muted">Esta conta só visualiza pedidos de entrega/retirada e executa as ações permitidas. Produtos, preços, salão e configurações não ficam disponíveis.</p>'+(cards||'<p class="muted">Nenhum pedido encontrado.</p>');
-  $('refreshDelivery').addEventListener('click',loadDeliveryOrders);
-  $('launchCompanyMeals').addEventListener('click',()=>loadCompanyModule('DELIVERY'));
+  $('deliveryOrdersList').innerHTML=(cards||'<p class="muted">Nenhum pedido encontrado.</p>');
   $('roleContent').querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',async()=>{
     const action=btn.dataset.action;let reason=null;
     if(action==='DELETE'){
