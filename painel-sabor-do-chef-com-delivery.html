@@ -650,15 +650,32 @@ header>div{min-width:0}
       <label for="financeMonth" style="margin:0">Mês do relatório</label>
       <input id="financeMonth" type="month" style="max-width:190px">
     </div>
+      <div class="cash-close-box" id="adminCashSessionBox">
+        <h3>Meu caixa — este login</h3>
+        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o valor contado com o dinheiro inicial mais as vendas em espécie recebidas por este login.</p>
+        <div id="adminCashSessionControls"><p class="muted">Carregando seu caixa...</p></div>
+        <div id="adminCashSessionMessage" class="message muted" aria-live="polite"></div>
+      </div>
+      <div class="cash-close-box" id="adminCashAuditBox">
+        <h3>Conferência de caixa por funcionário</h3>
+        <p class="muted">Consulte quem abriu e fechou cada caixa, os valores informados e qualquer diferença encontrada.</p>
+        <div class="cash-close-actions">
+          <div><label for="cashAuditStart" style="margin-top:0">De</label><input id="cashAuditStart" type="date"></div>
+          <div><label for="cashAuditEnd" style="margin-top:0">Até</label><input id="cashAuditEnd" type="date"></div>
+          <button class="secondary" id="refreshCashAuditBtn" type="button">Consultar</button>
+        </div>
+        <div id="adminCashAuditMessage" class="message muted" aria-live="polite"></div>
+        <div id="adminCashAuditList" style="overflow-x:auto"><p class="muted">Selecione o período para consultar.</p></div>
+      </div>
       <div class="cash-close-box">
-      <h3>Fechamento de Caixa</h3>
-      <p class="muted" style="margin:0 0 12px">Confira as vendas concluídas do dia e imprima o resumo para conferência do caixa.</p>
+      <h3>Resumo diário geral</h3>
+      <p class="muted" style="margin:0 0 12px">Imprima o resumo geral das vendas do dia. A abertura e o fechamento individual ficam registrados na conferência por funcionário acima.</p>
       <div class="cash-close-actions">
         <div>
           <label for="cashCloseDate" style="margin-top:0">Data do fechamento</label>
           <input id="cashCloseDate" type="date">
         </div>
-        <button class="primary" id="printCashCloseBtn" type="button">Fechar caixa e imprimir</button>
+        <button class="primary" id="printCashCloseBtn" type="button">Imprimir resumo diário</button>
       </div>
       <div id="cashCloseMessage" class="message muted" aria-live="polite">O fechamento será gerado somente quando o administrador solicitar.</div>
     </div>
@@ -804,6 +821,101 @@ async function checkAdmin(user) {
   return data;
 }
 
+function cashInputCents(value){
+  const amount=Number(String(value||'').trim().replace(',','.'));
+  if(!Number.isFinite(amount)||amount<0||amount>10000000)throw new Error('Informe um valor válido em reais.');
+  return Math.round(amount*100);
+}
+function renderAdminCashSession(session,feedback=''){
+  const target=$('adminCashSessionControls');
+  if(session){
+    target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
+      '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
+      '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
+      '<form id="adminCashCloseForm"><label for="adminCashCounted">Dinheiro contado no caixa (R$)</label>'+
+      '<input id="adminCashCounted" type="number" min="0" step="0.01" required placeholder="Ex.: 250,00">'+
+      '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
+      '<button class="primary" type="submit">Fechar meu caixa</button></form>';
+    $('adminCashCloseForm').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc('close_cash_register',{
+          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCounted').value),
+          p_closing_note:$('adminCashNote').value.trim()||null
+        });
+        if(error)throw error;
+        const diff=Number(data.difference_cents||0);
+        const result=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
+        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Esperado: '+formatMoneyCents(data.expected_cash_cents)+' · Contado: '+formatMoneyCents(data.counted_cash_cents),data.close_status==='CONFERIDO'?'success':'error');
+        await loadAdminCashSession();await loadCashRegisterAudit();
+      }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível fechar o caixa.','error');button.disabled=false;}
+    });
+  }else{
+    target.innerHTML='<form id="adminCashOpenForm"><label for="adminCashOpening">Dinheiro inicial (R$)</label>'+
+      '<input id="adminCashOpening" type="number" min="0" step="0.01" required placeholder="Ex.: 100,00">'+
+      '<button class="primary" type="submit">Abrir meu caixa</button></form>';
+    $('adminCashOpenForm').addEventListener('submit',async event=>{
+      event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
+      try{
+        const {error}=await supabase.rpc('open_cash_register',{p_opening_cash_cents:cashInputCents($('adminCashOpening').value)});
+        if(error)throw error;
+        showMessage('adminCashSessionMessage','Caixa aberto e vinculado ao seu login.','success');
+        await loadAdminCashSession();await loadCashRegisterAudit();
+      }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível abrir o caixa.','error');button.disabled=false;}
+    });
+  }
+  if(feedback)showMessage('adminCashSessionMessage',feedback,'success');
+}
+async function loadAdminCashSession(){
+  if(!currentUser)return;
+  const {data,error}=await supabase.from('cash_register_sessions')
+    .select('id,role,opened_at,opening_cash_cents')
+    .eq('user_id',currentUser.id).is('closed_at',null).maybeSingle();
+  if(error)throw error;
+  renderAdminCashSession(data||null);
+}
+function cashRoleLabel(role){return role==='SALON'?'Salão':role==='DELIVERY'?'Entrega/retirada':'Administrador';}
+async function loadCashRegisterAudit(){
+  const start=$('cashAuditStart').value,end=$('cashAuditEnd').value;
+  if(!start||!end){showMessage('adminCashAuditMessage','Selecione o período.','error');return;}
+  showMessage('adminCashAuditMessage','Consultando registros de abertura e fechamento...');
+  $('refreshCashAuditBtn').disabled=true;
+  try{
+    const {data,error}=await supabase.rpc('get_cash_register_audit',{p_start_date:start,p_end_date:end});
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhuma abertura de caixa encontrada neste período.</p>';}
+    else{
+      $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
+        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Dinheiro esperado','Dinheiro contado','Diferença','Situação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
+        '</tr></thead><tbody>'+rows.map(row=>{
+          const diff=Number(row.difference_cents||0);
+          const diffText=row.closed_at?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'—';
+          const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
+          const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
+          return '<tr>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+escapeHTML(row.opened_by_name||'Login')+'</strong><br><span class="muted">'+escapeHTML(row.opened_by_email||'')+'</span><br>'+escapeHTML(cashRoleLabel(row.role))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+new Date(row.opened_at).toLocaleString('pt-BR')+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+formatMoneyCents(row.opening_cash_cents)+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.closed_at?new Date(row.closed_at).toLocaleString('pt-BR'):'Ainda aberto')+(row.closed_by_name?'<br><span class="muted">Por '+escapeHTML(row.closed_by_name)+'</span>':'')+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+'</td></tr>';
+        }).join('')+'</tbody></table>';
+    }
+    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença é calculada pelo dinheiro inicial + vendas em espécie recebidas pelo login.','success');
+  }catch(error){
+    showMessage('adminCashAuditMessage','Não foi possível consultar os caixas: '+(error.message||error),'error');
+    $('adminCashAuditList').textContent='';
+  }finally{$('refreshCashAuditBtn').disabled=false;}
+}
+function initializeCashAuditDates(){
+  const end=new Date(),start=new Date(end);start.setDate(start.getDate()-30);
+  $('cashAuditStart').value=localDateKey(start);$('cashAuditEnd').value=localDateKey(end);
+  $('refreshCashAuditBtn').addEventListener('click',loadCashRegisterAudit);
+}
+
 async function startApp(user) {
   try {
     currentUser = user;
@@ -814,6 +926,9 @@ async function startApp(user) {
     await loadProducts();
     await loadAccompaniments();
     await loadDeliveryOrders();
+    initializeCashAuditDates();
+    await loadAdminCashSession().catch(error=>showMessage('adminCashSessionMessage',error.message||'Não foi possível carregar seu caixa.','error'));
+    await loadCashRegisterAudit();
   } catch (error) {
     await supabase.auth.signOut();
     currentUser = null;
@@ -2197,7 +2312,7 @@ async function printDailyCashClose() {
     if (!dateValue) throw new Error('Selecione a data do fechamento.');
     const result = await printerAdminRequest({ action: 'admin_daily_close', report_date: dateValue });
     if (!result?.queued) throw new Error('O fechamento não foi confirmado na fila.');
-    showMessage('cashCloseMessage', 'Fechamento de ' + new Date(dateValue + 'T12:00:00').toLocaleDateString('pt-BR') + ' enviado para a fila da central Android. A impressão mostrará vendas por modalidade, total recebido por dinheiro, Pix e cartão e pedidos do salão ainda pendentes de pagamento.', 'success');
+    showMessage('cashCloseMessage', 'Resumo diário de ' + new Date(dateValue + 'T12:00:00').toLocaleDateString('pt-BR') + ' enviado para a fila da central de impressão.', 'success');
   } catch (error) {
     showMessage('cashCloseMessage', 'Não foi possível enviar o fechamento para impressão: ' + (error.message || error), 'error');
   } finally {
