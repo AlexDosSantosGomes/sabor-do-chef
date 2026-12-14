@@ -887,7 +887,7 @@ async function loadCashRegisterAudit(){
     if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhuma abertura de caixa encontrada neste período.</p>';}
     else{
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
-        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Dinheiro esperado','Dinheiro contado','Diferença','Situação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
+        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro','Vendas em Pix','Vendas em cartão','Total vendido','Dinheiro esperado','Dinheiro contado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
           const diff=Number(row.difference_cents||0);
           const diffText=row.closed_at?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'—';
@@ -898,10 +898,14 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee">'+new Date(row.opened_at).toLocaleString('pt-BR')+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+formatMoneyCents(row.opening_cash_cents)+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.closed_at?new Date(row.closed_at).toLocaleString('pt-BR'):'Ainda aberto')+(row.closed_by_name?'<br><span class="muted">Por '+escapeHTML(row.closed_by_name)+'</span>':'')+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.cash_sales_cents==null?'—':formatMoneyCents(row.cash_sales_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.pix_sales_cents==null?'—':formatMoneyCents(row.pix_sales_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.card_sales_cents==null?'—':formatMoneyCents(row.card_sales_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.total_sales_cents==null?'—':formatMoneyCents(row.total_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+'</td></tr>';
+            '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
     }
     showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença é calculada pelo dinheiro inicial + vendas em espécie recebidas pelo login.','success');
