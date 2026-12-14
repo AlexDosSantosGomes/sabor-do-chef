@@ -44,8 +44,8 @@ create policy cash_register_sessions_read_own_or_admin
   on public.cash_register_sessions for select to authenticated
   using (user_id=(select auth.uid()) or private.is_active_admin());
 
+revoke all on public.cash_register_sessions from public, anon, authenticated;
 grant select on public.cash_register_sessions to authenticated;
-revoke insert, update, delete on public.cash_register_sessions from anon, authenticated;
 
 create or replace function public.open_cash_register(p_opening_cash_cents bigint)
 returns jsonb
