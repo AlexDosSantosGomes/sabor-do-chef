@@ -600,7 +600,10 @@ header>div{min-width:0}
     </div>
     <div class="toolbar" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
       <h2 style="margin:0">Pedidos</h2>
-      <button class="secondary" id="refreshOrdersBtn" type="button">Atualizar pedidos</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="launchFiadoInOrders" type="button">FIADO · Lançar refeição</button>
+        <button class="secondary" id="refreshOrdersBtn" type="button">Atualizar pedidos</button>
+      </div>
     </div>
     <p class="muted">Acompanhe todos os pedidos, filtre por modalidade ou situação e encontre rapidamente pelo número ou nome do cliente.</p>
     <div id="deliveryOrderSummary" class="order-summary"></div>
@@ -2149,6 +2152,7 @@ document.querySelectorAll('[data-order-filter]').forEach(button => {
 $('historySearch').addEventListener('input', loadDeliveryOrders);
 $('historyStatus').addEventListener('change', loadDeliveryOrders);
 $('refreshOrdersBtn').addEventListener('click', loadDeliveryOrders);
+$('launchFiadoInOrders').addEventListener('click',()=>{ window.location.href='./portal-funcionarios.html?abrir=fiado'; });
 
 
 function setAdminSection(section) {
