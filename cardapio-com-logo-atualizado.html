@@ -276,7 +276,39 @@ main,.category-bar,.store-header,.store-header>.brand-wrap,.store-header .store-
  </div>
 </div>
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+async function loadSupabaseLibrary(){
+ const sources=[
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
+  'https://esm.sh/@supabase/supabase-js@2',
+  'https://unpkg.com/@supabase/supabase-js@2/+esm'
+ ];
+ let lastError;
+ for(const source of sources){
+  try{
+   const library=await import(source);
+   if(typeof library.createClient==='function')return library;
+   throw new Error('A biblioteca carregada não disponibilizou createClient.');
+  }catch(error){lastError=error;console.warn('Falha ao carregar biblioteca Supabase:',source,error);}
+ }
+ throw lastError||new Error('Não foi possível carregar a biblioteca do cardápio.');
+}
+let createClient;
+try{
+ ({createClient}=await loadSupabaseLibrary());
+}catch(error){
+ console.error('Falha ao iniciar o cardápio público:',error);
+ const categories=document.getElementById('categories');
+ const products=document.getElementById('products');
+ if(categories)categories.textContent='Não foi possível carregar o cardápio. Verifique sua conexão e toque em Recarregar.';
+ if(products){
+  products.replaceChildren();
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='btn';retry.textContent='Recarregar cardápio';
+  retry.addEventListener('click',()=>location.reload());
+  products.append(retry);
+ }
+ throw error;
+}
 const supabase=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publishable_JnYedcVNm6Q2tao49qaYzQ_qxjelyqA');
 const $=id=>document.getElementById(id), money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const VAPID_PUBLIC_KEY='BIgr6BkiyOkvhJDxuLQzyMl0tgBsDH82KsQciYF41a2rJ7WsRtPluX4kgtHJthctbK4sOV2ujKteF_zjLp0cIjg';let pushSubscription=null;
