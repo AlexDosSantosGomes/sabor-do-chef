@@ -397,10 +397,7 @@ async function loadCompanyModule(role){
  const admin=role==='ADMIN';
  $('roleContent').innerHTML='<p class="muted">Carregando convênios e empresas...</p>';
  try{
-  const {data:companies,error}=await supabase.rpc('get_company_dashboard');
-  if(error)throw error;
   const money=c=>cashMoney(c);
-  const companyOptions=(companies||[]).map(c=>'<option value="'+c.company_id+'">'+safe(c.company_name)+' · '+money(c.meal_price_cents)+'</option>').join('');
   if(!admin){
    const {data:activeCompanies,error:companyError}=await supabase.from('company_accounts').select('id,name,meal_price_cents').eq('is_active',true).order('name');
    if(companyError)throw companyError;
@@ -435,6 +432,9 @@ async function loadCompanyModule(role){
    return;
   }
 
+  const {data:companies,error}=await supabase.rpc('get_company_dashboard');
+  if(error)throw error;
+  const companyOptions=(companies||[]).map(c=>'<option value="'+c.company_id+'">'+safe(c.company_name)+' · '+money(c.meal_price_cents)+'</option>').join('');
   const cards=(companies||[]).map(c=>'<article class="company-panel"><div class="top"><h3>'+safe(c.company_name)+'</h3><span class="pill '+(c.is_active?'':'closed')+'">'+(c.is_active?'ATIVA':'INATIVA')+'</span></div><div class="amount">'+money(c.balance_cents)+'</div><small class="muted">Saldo em aberto · '+money(c.meal_price_cents)+' por refeição</small><div class="company-grid"><div><small class="muted">Consumo neste mês</small><strong>'+money(c.month_consumption_cents)+'</strong></div><div><small class="muted">Recebido neste mês</small><strong>'+money(c.month_payment_cents)+'</strong></div><div><small class="muted">Funcionários ativos</small><strong>'+c.employee_count+'</strong></div></div><button type="button" class="secondary" data-company-detail="'+c.company_id+'">Abrir conta e histórico</button></article>').join('');
   $('roleContent').innerHTML='<div class="top"><div><h2>Convênios e empresas</h2><p class="muted">Romar e Pet Shop · R$ 15,00 por refeição · sem limite mensal</p></div><button type="button" class="secondary" id="refreshCompanyDashboard">Atualizar</button></div><div class="company-grid"><div class="company-panel"><small class="muted">Total a receber</small><div class="amount">'+money((companies||[]).reduce((s,c)=>s+Number(c.balance_cents||0),0))+'</div></div><div class="company-panel"><small class="muted">Recebido neste mês</small><div class="amount">'+money((companies||[]).reduce((s,c)=>s+Number(c.month_payment_cents||0),0))+'</div></div></div><div class="company-section"><h3>Empresas cadastradas</h3><div class="company-list">'+(cards||'<p class="muted">Nenhuma empresa cadastrada.</p>')+'</div></div><section class="company-panel company-section"><h3>Cadastrar empresa</h3><form id="createCompanyForm" class="company-form"><div><label for="newCompanyName">Nome da empresa</label><input id="newCompanyName" required maxlength="100" placeholder="Nome da empresa"></div><div><label for="newCompanyPrice">Preço fixo por refeição (R$)</label><input id="newCompanyPrice" type="number" min="0.01" step="0.01" value="15.00" required></div><button class="primary" type="submit">Cadastrar empresa</button></form><div id="createCompanyFeedback" class="message"></div></section><section class="company-panel"><h3>Conta, funcionários e pagamentos</h3><label for="adminCompanySelect">Empresa</label><select id="adminCompanySelect"><option value="">Selecione uma empresa</option>'+companyOptions+'</select><div id="companyAdminDetail"></div></section><button type="button" class="secondary company-print-hide" id="printCompanyReport">Imprimir relatório mensal / salvar em PDF</button>';
   $('refreshCompanyDashboard').addEventListener('click',()=>loadCompanyModule('ADMIN'));
