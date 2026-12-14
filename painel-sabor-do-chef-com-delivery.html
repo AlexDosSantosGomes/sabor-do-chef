@@ -833,7 +833,7 @@ function renderAdminCashSession(session,feedback=''){
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
       '<form id="adminCashCloseForm"><label for="adminCashCounted">Dinheiro contado no caixa (R$)</label>'+
-      '<input id="adminCashCounted" type="number" min="0" step="0.01" required placeholder="Ex.: 250,00">'+
+      '<input id="adminCashCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
     $('adminCashCloseForm').addEventListener('submit',async event=>{
@@ -852,7 +852,7 @@ function renderAdminCashSession(session,feedback=''){
     });
   }else{
     target.innerHTML='<form id="adminCashOpenForm"><label for="adminCashOpening">Dinheiro inicial (R$)</label>'+
-      '<input id="adminCashOpening" type="number" min="0" step="0.01" required placeholder="Ex.: 100,00">'+
+      '<input id="adminCashOpening" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
       '<button class="primary" type="submit">Abrir meu caixa</button></form>';
     $('adminCashOpenForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
