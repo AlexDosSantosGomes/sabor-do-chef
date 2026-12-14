@@ -2052,90 +2052,95 @@ function formatMoneyCents(cents) {
     style: 'currency', currency: 'BRL'
   });
 }
+async function fetchFinanceRows(dateColumn, startIso, endIso) {
+  const all = []; const pageSize = 1000; let from = 0;
+  while (true) {
+    const { data, error } = await supabase.from('orders')
+      .select('order_type,status,payment_status,total_cents,created_at,paid_at')
+      .gte(dateColumn, startIso).lt(dateColumn, endIso)
+      .order(dateColumn, { ascending: true }).range(from, from + pageSize - 1);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
+async function loadDeletedOrderAudit(startIso, endIso) {
+  const all = []; const pageSize = 1000; let from = 0;
+  while (true) {
+    const { data, error } = await supabase.from('audit_log').select('details')
+      .eq('action', 'ORDER_DELETED').eq('entity_type', 'order')
+      .gte('created_at', startIso).lt('created_at', endIso)
+      .order('created_at', { ascending: true }).range(from, from + pageSize - 1);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
 async function loadFinancialReport() {
   const monthValue = $('financeMonth').value;
-  if (!monthValue) {
-    showMessage('financeMessage', 'Selecione um mês para consultar.', 'error');
-    return;
-  }
+  if (!monthValue) { showMessage('financeMessage', 'Selecione um mês para consultar.', 'error'); return; }
   showMessage('financeMessage', 'Atualizando relatório financeiro...');
   $('refreshFinanceBtn').disabled = true;
   try {
     const [year, month] = monthValue.split('-').map(Number);
-    const monthStart = new Date(year, month - 1, 1);
-    const nextMonth = new Date(year, month, 1);
-    const startIso = monthStart.toISOString();
-    const endIso = nextMonth.toISOString();
+    const monthStart = new Date(year, month - 1, 1), nextMonth = new Date(year, month, 1);
+    const startIso = monthStart.toISOString(), endIso = nextMonth.toISOString();
     const todayKey = localDateKey(new Date());
-    const weekStart = new Date();
-    weekStart.setHours(0, 0, 0, 0);
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 7);
+    const weekStart = new Date(); weekStart.setHours(0,0,0,0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay()+6)%7));
+    const weekEnd = new Date(weekStart); weekEnd.setDate(weekEnd.getDate()+7);
 
-    let weekRows = [];
-    let weekFrom = 0;
-    const weekPageSize = 1000;
-    while (true) {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('total_cents')
-        .eq('status', 'ENTREGUE')
-        .gte('created_at', weekStart.toISOString())
-        .lt('created_at', weekEnd.toISOString())
-        .range(weekFrom, weekFrom + weekPageSize - 1);
-      if (error) throw error;
-      weekRows = weekRows.concat(data || []);
-      if (!data || data.length < weekPageSize) break;
-      weekFrom += weekPageSize;
-    }
-    const weekRevenue = weekRows.reduce((sum, order) => sum + Number(order.total_cents || 0), 0);
-    const weekRangeLabel = weekStart.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) +
-      ' a ' + new Date(weekEnd.getTime() - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-
-    let rows = [];
-    let from = 0;
-    const pageSize = 1000;
-    while (true) {
-      const { data, error } = await supabase
-        .from('orders')
-        .select('status, total_cents, created_at')
-        .gte('created_at', startIso)
-        .lt('created_at', endIso)
-        .order('created_at', { ascending: true })
-        .range(from, from + pageSize - 1);
-      if (error) throw error;
-      rows = rows.concat(data || []);
-      if (!data || data.length < pageSize) break;
-      from += pageSize;
-    }
-
-    const delivered = rows.filter(order => order.status === 'ENTREGUE');
-    const cancelled = rows.filter(order => order.status === 'CANCELADO');
-    const inProgress = rows.filter(order => !['ENTREGUE', 'CANCELADO'].includes(order.status));
-    const monthRevenue = delivered.reduce((sum, order) => sum + Number(order.total_cents || 0), 0);
-    const todayRevenue = delivered
-      .filter(order => localDateKey(new Date(order.created_at)) === todayKey)
-      .reduce((sum, order) => sum + Number(order.total_cents || 0), 0);
-    const average = delivered.length ? monthRevenue / delivered.length : 0;
-    const monthName = monthStart.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-
+    // Delivery/retirada contam pela entrega; salão conta quando o caixa registra o pagamento.
+    const [monthCreated, monthSalonPaid, weekCreated, weekSalonPaid, deletedAudit] = await Promise.all([
+      fetchFinanceRows('created_at', startIso, endIso),
+      fetchFinanceRows('paid_at', startIso, endIso),
+      fetchFinanceRows('created_at', weekStart.toISOString(), weekEnd.toISOString()),
+      fetchFinanceRows('paid_at', weekStart.toISOString(), weekEnd.toISOString()),
+      loadDeletedOrderAudit(startIso, endIso)
+    ]);
+    const isDeliverySale = o => ['DELIVERY','PICKUP'].includes(o.order_type) && o.status === 'ENTREGUE';
+    const isPaidSalon = o => o.order_type === 'SALAO' && o.payment_status === 'PAGO';
+    const monthSales = [
+      ...monthCreated.filter(isDeliverySale).map(o => ({...o,sale_date:o.created_at})),
+      ...monthSalonPaid.filter(isPaidSalon).map(o => ({...o,sale_date:o.paid_at}))
+    ];
+    const weekSales = [
+      ...weekCreated.filter(isDeliverySale),
+      ...weekSalonPaid.filter(isPaidSalon)
+    ];
+    const cancelled = monthCreated.filter(o => o.status === 'CANCELADO');
+    const inProgress = monthCreated.filter(o => {
+      if (o.status === 'CANCELADO') return false;
+      if (o.order_type === 'SALAO') return o.payment_status !== 'PAGO';
+      return o.status !== 'ENTREGUE';
+    });
+    const sum = orders => orders.reduce((n,o)=>n+Number(o.total_cents||0),0);
+    const weekRevenue = sum(weekSales);
+    const weekRangeLabel = weekStart.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) +
+      ' a ' + new Date(weekEnd.getTime()-1).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+    const monthRevenue = sum(monthSales);
+    const todayRevenue = sum(monthSales.filter(o=>localDateKey(new Date(o.sale_date))===todayKey));
+    const average = monthSales.length ? monthRevenue/monthSales.length : 0;
+    const deletedTotal = deletedAudit.reduce((n,x)=>n+Number(x.details?.total_cents||0),0);
+    const monthName = monthStart.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
     $('financeMetrics').innerHTML = [
-      ['Faturamento de hoje', formatMoneyCents(todayRevenue)],
-      ['Faturamento da semana (' + weekRangeLabel + ')', formatMoneyCents(weekRevenue)],
-      ['Faturamento de ' + monthName, formatMoneyCents(monthRevenue)],
-      ['Pedidos entregues no mês', String(delivered.length)],
-      ['Ticket médio do mês', formatMoneyCents(average)],
-      ['Pedidos cancelados no mês', String(cancelled.length)],
-      ['Pedidos em andamento no mês', String(inProgress.length)]
-    ].map(([label, value]) => '<article class="finance-card"><span>' + escapeHTML(label) + '</span><strong>' + escapeHTML(value) + '</strong></article>').join('');
-
-    showMessage('financeMessage', rows.length + ' pedido(s) consultado(s). Relatório atualizado.', 'success');
+      ['Faturamento de hoje',formatMoneyCents(todayRevenue)],
+      ['Faturamento da semana ('+weekRangeLabel+')',formatMoneyCents(weekRevenue)],
+      ['Faturamento de '+monthName,formatMoneyCents(monthRevenue)],
+      ['Pedidos pagos/entregues no mês',String(monthSales.length)],
+      ['Ticket médio do mês',formatMoneyCents(average)],
+      ['Pedidos cancelados no mês',String(cancelled.length)],
+      ['Pedidos em andamento no mês',String(inProgress.length)],
+      ['Excluídos (fora do faturamento)',deletedAudit.length+' · '+formatMoneyCents(deletedTotal)]
+    ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
+    showMessage('financeMessage',(monthCreated.length+monthSalonPaid.length)+' registro(s) consultado(s). Salão contabilizado pela data do pagamento; excluídos fora do faturamento.','success');
   } catch (error) {
-    showMessage('financeMessage', 'Não foi possível carregar o relatório: ' + (error.message || error), 'error');
-  } finally {
-    $('refreshFinanceBtn').disabled = false;
-  }
+    showMessage('financeMessage','Não foi possível carregar o relatório: '+(error.message||error),'error');
+  } finally { $('refreshFinanceBtn').disabled = false; }
 }
 
 const nowForFinance = new Date();
