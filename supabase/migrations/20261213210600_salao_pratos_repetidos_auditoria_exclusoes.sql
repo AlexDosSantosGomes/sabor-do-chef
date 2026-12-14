@@ -21,6 +21,7 @@ declare
   v_item jsonb;
   v_product_id uuid;
   v_qty integer;
+  v_total_product_qty integer;
   v_name text;
   v_price integer;
   v_stock integer;
@@ -103,7 +104,14 @@ begin
     select name, price_cents, stock_quantity, active
       into v_name, v_price, v_stock, v_active
       from public.products where id = v_product_id for update;
-    if not found or v_active is not true or v_stock < v_qty then
+    select coalesce(sum((x->>'quantity')::integer),0)::integer
+      into v_total_product_qty
+      from jsonb_array_elements(p_items) x
+     where (x->>'product_id')::uuid = v_product_id;
+    if v_total_product_qty > 20 then
+      raise exception 'A quantidade total de cada produto deve ser de no máximo 20 unidades.';
+    end if;
+    if not found or v_active is not true or v_stock < v_total_product_qty then
       raise exception 'Produto indisponível ou estoque insuficiente: %.', coalesce(v_name,'produto');
     end if;
 
@@ -228,9 +236,20 @@ begin
   v_product_id:=(v_item->>'product_id')::uuid; v_qty:=(v_item->>'quantity')::integer;
   if v_qty<1 or v_qty>20 then raise exception 'Quantidade deve ficar entre 1 e 20.'; end if;
   select exists(select 1 from public.order_items oi where oi.order_id=p_order_id and oi.product_id=v_product_id) into v_was_in_order;
-  select name,price_cents,stock_quantity,active into v_name,v_price,v_stock,v_active from public.products where id=v_product_id;
+  select p.name,p.price_cents,
+         p.stock_quantity + coalesce((select sum(old_item.quantity)::integer
+           from public.order_items old_item
+           where old_item.order_id=p_order_id and old_item.product_id=v_product_id),0),
+         p.active
+    into v_name,v_price,v_stock,v_active
+    from public.products p where p.id=v_product_id;
   if not found then raise exception 'Produto não encontrado.'; end if;
   if not v_was_in_order and v_active is not true then raise exception 'O produto % está desativado.',v_name; end if;
+  if v_stock < (select coalesce(sum((x->>'quantity')::integer),0)
+                  from jsonb_array_elements(p_items) x
+                 where (x->>'product_id')::uuid=v_product_id) then
+    raise exception 'Estoque insuficiente para %.',v_name;
+  end if;
   v_sides:=coalesce(v_item->'accompaniments_by_unit','[]'::jsonb);
   if jsonb_typeof(v_sides)<>'array' or jsonb_array_length(v_sides) not in (0,v_qty) then raise exception 'A quantidade de acompanhamentos não corresponde ao item %.',v_name; end if;
   if jsonb_array_length(v_sides)=0 then v_sides:='[]'::jsonb; for v_unit_index in 1..v_qty loop v_sides:=v_sides||jsonb_build_array('[]'::jsonb); end loop; end if;
