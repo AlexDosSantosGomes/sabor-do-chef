@@ -26,6 +26,7 @@ class RealtimePrintListener(
     @Volatile var isConnected: Boolean = false
         private set
     @Volatile private var socket: WebSocket? = null
+    @Volatile private var lastServerMessageAt: Long = 0L
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -91,6 +92,7 @@ class RealtimePrintListener(
                 val ws = client.newWebSocket(request, object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         socket = webSocket
+                        lastServerMessageAt = System.currentTimeMillis()
                         val join = JSONObject()
                             .put("topic", TOPIC)
                             .put("event", "phx_join")
@@ -106,6 +108,7 @@ class RealtimePrintListener(
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
+                        lastServerMessageAt = System.currentTimeMillis()
                         try {
                             val message = JSONObject(text)
                             when (message.optString("event")) {
@@ -154,15 +157,39 @@ class RealtimePrintListener(
                 } else {
                     heartbeat = thread(name = "sabor-realtime-heartbeat") {
                         var ref = 2
+                        val channelStartedAt = System.currentTimeMillis()
                         while (active && closed.count > 0) {
                             try { Thread.sleep(25000) } catch (_: InterruptedException) { break }
                             val current = socket ?: break
+                            val now = System.currentTimeMillis()
+
+                            // Phoenix heartbeat replies update lastServerMessageAt. If the
+                            // server stops answering, discard the stale socket so the
+                            // reconnect loop can restore the subscription and wake the queue.
+                            if (now - lastServerMessageAt > HEARTBEAT_TIMEOUT_MS) {
+                                Log.w(TAG, "Heartbeat sem resposta; renovando canal Realtime")
+                                current.close(1001, "heartbeat timeout")
+                                break
+                            }
+
+                            // Renew the subscription periodically without querying the
+                            // database. A long-lived socket can remain transport-connected
+                            // while its broadcast subscription becomes stale.
+                            if (now - channelStartedAt > CHANNEL_REFRESH_MS) {
+                                Log.i(TAG, "Renovando assinatura Realtime")
+                                current.close(1000, "refresh subscription")
+                                break
+                            }
+
                             val frame = JSONObject()
                                 .put("topic", "phoenix")
                                 .put("event", "heartbeat")
                                 .put("payload", JSONObject())
                                 .put("ref", (ref++).toString())
-                            if (!current.send(frame.toString())) break
+                            if (!current.send(frame.toString())) {
+                                current.cancel()
+                                break
+                            }
                         }
                     }
                     closed.await()
@@ -198,5 +225,7 @@ class RealtimePrintListener(
         private const val REALTIME_URL = "wss://enakuleybfvzqurrttwl.supabase.co/realtime/v1/websocket"
         private const val PUBLISHABLE_KEY = "sb_publishable_JnYedcVNm6Q2tao49qaYzQ_qxjelyqA"
         private const val TOPIC = "realtime:printer-queue"
+        private const val HEARTBEAT_TIMEOUT_MS = 75_000L
+        private const val CHANNEL_REFRESH_MS = 120_000L
     }
 }
