@@ -72,7 +72,16 @@ let employeeTableId=new URLSearchParams(location.search).get('mesa_id');
 let employeeCartScreenOpen=false;
 let beverageOfferHandled=false;
 let selectedBeverages=new Map();
-let requestId=crypto.randomUUID();
+function createRequestId(){
+ const cryptoApi=globalThis.crypto;
+ if(cryptoApi?.randomUUID)return cryptoApi.randomUUID();
+ if(cryptoApi?.getRandomValues){
+  const bytes=new Uint8Array(16);cryptoApi.getRandomValues(bytes);
+  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+ }
+ return 'req-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+}
+let requestId=createRequestId();
 const requestStorageKey='sabor-salao-request-'+(token||employeeTableId||'session');
 requestId=sessionStorage.getItem(requestStorageKey)||requestId;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -363,7 +372,7 @@ $('beveragePickerDone').addEventListener('click',()=>{
  $('cartSection').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('continue').addEventListener('click',()=>{
- $('success').classList.add('hidden');cart.clear();beverageOfferHandled=false;selectedBeverages.clear();requestId=crypto.randomUUID();sessionStorage.setItem(requestStorageKey,requestId);
+ $('success').classList.add('hidden');cart.clear();beverageOfferHandled=false;selectedBeverages.clear();requestId=createRequestId();sessionStorage.setItem(requestStorageKey,requestId);
  $('menuSection').classList.remove('hidden');renderCart();$('menuSection').scrollIntoView({behavior:'smooth'});
 });
 init();
