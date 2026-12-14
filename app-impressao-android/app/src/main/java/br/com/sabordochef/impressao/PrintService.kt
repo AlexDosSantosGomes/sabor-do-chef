@@ -335,14 +335,14 @@ class PrintService : Service() {
                 append("SALAO PENDENTE: ").append(brl(pendingSalonTotal))
                     .append(" (").append(pendingSalonCount).append(" pedido(s))\n")
             }
-            append("--------------------------------\\n")
-            append("CONFERENCIA DE EXCLUSOES\\n")
-            append("EXCLUIDOS FORA DAS VENDAS: ").append(deletedCount).append(" (").append(brl(deletedTotal)).append(")\\n")
-            append("EXCLUIDOS CONFERIDOS: ").append(verifiedDeletedCount).append("\\n")
+            append("--------------------------------\n")
+            append("CONFERENCIA DE EXCLUSOES\n")
+            append("EXCLUIDOS FORA DAS VENDAS: ").append(deletedCount).append(" (").append(brl(deletedTotal)).append(")\n")
+            append("EXCLUIDOS CONFERIDOS: ").append(verifiedDeletedCount).append("\n")
             if (unverifiedDeletedCount > 0) {
-                append("ATENCAO: ").append(unverifiedDeletedCount).append(" EXCLUSAO(OES) NAO CONFERIDA(S)\\n")
+                append("ATENCAO: ").append(unverifiedDeletedCount).append(" EXCLUSAO(OES) NAO CONFERIDA(S)\n")
             }
-            append("================================\\n")
+            append("================================\n")
             append("SABOR DO CHEF\n\n\n")
         }
         val out = java.io.ByteArrayOutputStream()
