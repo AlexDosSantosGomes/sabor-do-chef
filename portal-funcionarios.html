@@ -382,6 +382,12 @@ function cashInputCents(value){
 }
 async function loadCashRegisterArea(role,userId,feedback=''){
  const area=$('cashRegisterArea');
+ if(role==='DELIVERY'){
+  area.classList.add('hidden');
+  area.innerHTML='';
+  return;
+ }
+ area.classList.remove('hidden');
  area.innerHTML='<p class="muted">Consultando seu caixa...</p>';
  try{
   const {data:session,error}=await supabase.from('cash_register_sessions')
