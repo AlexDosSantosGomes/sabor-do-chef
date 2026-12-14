@@ -157,6 +157,7 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 <section id="portalScreen" class="hidden">
 <div class="card">
 <div class="top"><div><h2 id="welcomeTitle">Área do funcionário</h2><div id="roleLabel" class="muted"></div></div><a class="link secondary" href="./painel-sabor-do-chef-com-delivery.html" id="adminLink">Painel administrativo</a></div>
+<section id="cashRegisterArea" class="card" aria-live="polite"><p class="muted">Carregando caixa...</p></section>
 <div id="roleContent"></div>
 <div id="portalMessage" class="message" aria-live="polite"></div>
 </div>
@@ -372,6 +373,63 @@ async function loadDeliveryOrders(){
   }));
 }
 
+function cashMoney(cents){return (Number(cents||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function cashInputCents(value){
+ const normalized=String(value||'').trim().replace(',','.');
+ const amount=Number(normalized);
+ if(!Number.isFinite(amount)||amount<0||amount>10000000)throw new Error('Informe um valor válido em reais.');
+ return Math.round(amount*100);
+}
+async function loadCashRegisterArea(role,userId,feedback=''){
+ const area=$('cashRegisterArea');
+ area.innerHTML='<p class="muted">Consultando seu caixa...</p>';
+ try{
+  const {data:session,error}=await supabase.from('cash_register_sessions')
+   .select('id,role,opened_at,opening_cash_cents')
+   .eq('user_id',userId).is('closed_at',null).maybeSingle();
+  if(error)throw error;
+  if(session){
+   area.innerHTML='<div class="top"><h2>Caixa aberto</h2><span class="pill">EM ABERTO</span></div>'+
+    '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
+    '<p><strong>Valor inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
+    '<form id="cashRegisterCloseForm"><label for="cashRegisterCounted">Dinheiro contado no caixa (R$)</label>'+
+    '<input id="cashRegisterCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+    '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Ex.: diferença conferida com o gerente">'+
+    '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
+    '<p class="muted">Ao fechar, o sistema compara o dinheiro contado com o valor inicial mais as vendas em dinheiro recebidas por este login.</p>'+
+    '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
+   $('cashRegisterCloseForm').addEventListener('submit',async e=>{
+    e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
+    try{
+     const cents=cashInputCents($('cashRegisterCounted').value);
+     const {data,error}=await supabase.rpc('close_cash_register',{
+      p_session_id:session.id,p_counted_cash_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
+     });
+     if(error)throw error;
+     const diff=Number(data.difference_cents||0);
+     const outcome=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':'DIVERGÊNCIA DE '+cashMoney(Math.abs(diff))+(diff<0?' (FALTA)':' (SOBRA)');
+     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Dinheiro esperado: '+cashMoney(data.expected_cash_cents)+'. Dinheiro contado: '+cashMoney(data.counted_cash_cents)+'.');
+    }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível fechar o caixa.';button.disabled=false;}
+   });
+  }else{
+   area.innerHTML='<h2>Abertura de caixa</h2><p class="muted">Informe quanto dinheiro está entrando no caixa no início do turno. A abertura ficará vinculada ao seu login.</p>'+
+    '<form id="cashRegisterOpenForm"><label for="cashRegisterOpening">Dinheiro inicial (R$)</label>'+
+    '<input id="cashRegisterOpening" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
+    '<button class="primary" type="submit">Abrir meu caixa</button></form>'+
+    '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
+   $('cashRegisterOpenForm').addEventListener('submit',async e=>{
+    e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
+    try{
+     const cents=cashInputCents($('cashRegisterOpening').value);
+     const {error}=await supabase.rpc('open_cash_register',{p_opening_cash_cents:cents});
+     if(error)throw error;
+     await loadCashRegisterArea(role,userId,'Caixa aberto e registrado no seu login.');
+    }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível abrir o caixa.';button.disabled=false;}
+   });
+  }
+ }catch(error){area.innerHTML='<p class="error">Não foi possível carregar o caixa: '+safe(error.message||error)+'</p>';}
+}
+
 async function startSession(user){
   try{
     const {data:role,error}=await supabase.rpc('get_my_access_role');
@@ -381,6 +439,7 @@ async function startSession(user){
     $('welcomeTitle').textContent='Bem-vindo(a)';
     $('roleLabel').textContent='Perfil identificado: '+role;
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
+    try{await loadCashRegisterArea(role,user.id);}catch(cashError){$('cashRegisterArea').textContent='Não foi possível carregar o caixa: '+(cashError.message||cashError);}
     if(role==='ADMIN'){
       $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p>';
       $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());

@@ -195,6 +195,11 @@ internal static class ReceiptBuilder
         var received = I(report["received_total_cents"]);
         var pending = I(report["pending_salon_total_cents"]);
         var pendingCount = I(report["pending_salon_count"]);
+        var deletionAudit = report["deletion_audit"] as JsonObject ?? new();
+        var deletedCount = I(deletionAudit["deleted_orders_count"]);
+        var deletedTotal = I(deletionAudit["deleted_orders_total_cents"]);
+        var verifiedDeletedCount = I(deletionAudit["verified_deleted_orders_count"]);
+        var unverifiedDeletedCount = I(deletionAudit["unverified_deleted_orders_count"]);
         var date = S(report["report_date"]);
         if (DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
             date = parsed.ToString("dd/MM/yyyy");
@@ -212,6 +217,11 @@ internal static class ReceiptBuilder
         b.AppendLine("--------------------------------").AppendLine("TOTAL DE VENDAS: " + Money(total))
             .AppendLine("TOTAL RECEBIDO: " + Money(received));
         if (pendingCount > 0) b.AppendLine($"SALAO PENDENTE: {Money(pending)} ({pendingCount} pedido(s))");
+        b.AppendLine("--------------------------------").AppendLine("CONFERENCIA DE EXCLUSOES")
+            .AppendLine($"EXCLUIDOS FORA DAS VENDAS: {deletedCount} ({Money(deletedTotal)})")
+            .AppendLine($"EXCLUIDOS CONFERIDOS: {verifiedDeletedCount}");
+        if (unverifiedDeletedCount > 0)
+            b.AppendLine($"ATENCAO: {unverifiedDeletedCount} EXCLUSAO(OES) NAO CONFERIDA(S)");
         return b.AppendLine("================================").AppendLine("SABOR DO CHEF").AppendLine().AppendLine().ToString();
     }
 }
