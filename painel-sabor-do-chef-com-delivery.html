@@ -417,6 +417,7 @@ header>div{min-width:0}
       autocomplete="current-password" placeholder="Sua senha" required>
 
     <button class="primary full" type="submit">Entrar</button>
+    <p style="text-align:center;margin:16px 0 0"><a href="./portal-funcionarios.html">Acesso do funcionário</a></p>
     <div id="loginMessage" class="message"></div>
   </form>
 </section>
@@ -965,9 +966,21 @@ $('loginForm').addEventListener('submit', async (event) => {
 });
 
 $('logoutBtn').addEventListener('click', async () => {
-  await supabase.auth.signOut();
+  const button = $('logoutBtn');
+  button.disabled = true;
+  button.textContent = 'Saindo...';
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'Sair';
+    showMessage('loginMessage', 'Não foi possível sair com segurança: ' + (error.message || error), 'error');
+    return;
+  }
   currentUser = null;
-  showLogin();
+  // Após sair do Admin, encaminha para a entrada compartilhada dos funcionários.
+  window.location.replace('./portal-funcionarios.html');
 });
 
 async function loadCategories() {
