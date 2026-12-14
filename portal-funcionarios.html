@@ -126,6 +126,23 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 @media(max-width:420px){.salon-table-grid{gap:6px}.salon-table-tile{height:70px;padding:7px 9px}.salon-table-tile .big{font-size:19px}.salon-pending-screen{padding:12px}}
 
 
+
+.company-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.company-panel{border:1px solid var(--border);border-radius:13px;padding:14px;background:#fff;margin:10px 0}
+.company-panel h3{margin:0 0 8px;font-size:16px}
+.company-panel .amount{font-size:24px;font-weight:950;color:var(--red)}
+.company-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}
+.company-form label{margin:5px 0}
+.company-form button{margin-top:4px}
+.company-list{display:flex;flex-direction:column;gap:8px}
+.company-row{border:1px solid var(--border);border-radius:11px;padding:11px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.company-row small{display:block;color:var(--muted)}
+.company-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.company-table th,.company-table td{padding:8px;border-bottom:1px solid var(--border);text-align:left}
+.company-table th{color:var(--muted);font-size:11px}
+.company-section{margin-top:18px}
+@media print{header,#loginScreen,#passwordScreen,#logoutBtn,.company-print-hide,.salon-screen-nav,.actions{display:none!important}body{background:#fff}.card,.company-panel{box-shadow:none;border:0}main{width:100%;margin:0}}
+
 </style>
 </head>
 <body>
@@ -294,8 +311,9 @@ function renderSalonOverview(tables,pending){
     $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
   }else{
     const cards=tables.map(t=>'<button type="button" class="salon-table-tile available" data-table="'+t.id+'" '+(!t.active?'disabled':'')+'><span class="big">MESA '+safe(t.table_number)+'</span><span class="table-state">'+(t.active?'DISPONÍVEL':'DESATIVADA')+'</span></button>').join('');
-    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goSalonMenu"><strong>ATIVAR / DESATIVAR PRODUTOS E ACOMPANHAMENTOS</strong><span class="pending-count">⚙</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
+    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><button class="secondary" id="refreshSalon">Atualizar</button></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goCompanyMeals"><strong>LANÇAR REFEIÇÃO DE EMPRESA</strong><span class="pending-count">R$ 15</span></button><button type="button" class="pending-jump" id="goSalonMenu"><strong>ATIVAR / DESATIVAR PRODUTOS E ACOMPANHAMENTOS</strong><span class="pending-count">⚙</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
     $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
+    $('goCompanyMeals').addEventListener('click',()=>loadCompanyModule('SALON'));
     $('goSalonMenu').addEventListener('click',loadSalonMenuManagement);
     $('roleContent').querySelectorAll('[data-table]').forEach(btn=>btn.addEventListener('click',()=>{
       if(btn.disabled)return;
@@ -354,8 +372,9 @@ async function loadDeliveryOrders(){
     const buttons=(pending?'<button class="primary" data-action="APPROVE" data-id="'+o.id+'">Aceitar pedido</button><button class="danger" data-action="REJECT" data-id="'+o.id+'">Recusar</button>':approved?'<button class="primary" data-action="DELIVER" data-id="'+o.id+'">'+(o.order_type==='PICKUP'?'Marcar como retirado':'Marcar como entregue')+'</button>':'')+'<button class="danger" data-action="DELETE" data-id="'+o.id+'" data-number="'+safe(o.order_number)+'">Excluir pedido</button>';
     return '<article class="order-card"><div class="top"><strong>Pedido #'+safe(o.order_number)+' · '+(o.order_type==='PICKUP'?'Retirada':'Entrega')+'</strong><span class="pill '+(o.status==='CANCELADO'?'closed':'')+'">'+safe(o.status)+'</span></div><p><strong>'+safe(o.customer_name||'Cliente')+'</strong> · '+safe(o.customer_phone||'')+'</p><p class="muted">'+safe(o.delivery_address||'Retirada no local')+'</p><ul>'+items+'</ul><p><strong>Total: '+money(o.total_cents)+'</strong></p>'+(o.needs_change?'<p>Troco para: '+money(o.change_for_cents)+'</p>':'')+(o.customer_notes?'<p>Observação: '+safe(o.customer_notes)+'</p>':'')+(o.cancellation_reason?'<p>Motivo: '+safe(o.cancellation_reason)+'</p>':'')+'<p class="muted">'+new Date(o.created_at).toLocaleString('pt-BR')+'</p><div class="actions">'+buttons+'</div></article>';
   }).join('');
-  $('roleContent').innerHTML='<div class="top"><h2>Pedidos de entrega e retirada</h2><button class="secondary" id="refreshDelivery">Atualizar</button></div><p class="muted">Esta conta só visualiza pedidos de entrega/retirada e executa as ações permitidas. Produtos, preços, salão e configurações não ficam disponíveis.</p>'+(cards||'<p class="muted">Nenhum pedido encontrado.</p>');
+  $('roleContent').innerHTML='<div class="top"><h2>Pedidos de entrega e retirada</h2><button class="secondary" id="refreshDelivery">Atualizar</button></div><button type="button" class="pending-jump" id="launchCompanyMeals"><strong>LANÇAR REFEIÇÃO DE EMPRESA</strong><span class="pending-count">R$ 15</span></button><p class="muted">Esta conta só visualiza pedidos de entrega/retirada e executa as ações permitidas. Produtos, preços, salão e configurações não ficam disponíveis.</p>'+(cards||'<p class="muted">Nenhum pedido encontrado.</p>');
   $('refreshDelivery').addEventListener('click',loadDeliveryOrders);
+  $('launchCompanyMeals').addEventListener('click',()=>loadCompanyModule('DELIVERY'));
   $('roleContent').querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('click',async()=>{
     const action=btn.dataset.action;let reason=null;
     if(action==='DELETE'){
@@ -371,6 +390,86 @@ async function loadDeliveryOrders(){
     if(error){alert(error.message);btn.disabled=false;return;}
     await loadDeliveryOrders();
   }));
+}
+
+
+async function loadCompanyModule(role){
+ const admin=role==='ADMIN';
+ $('roleContent').innerHTML='<p class="muted">Carregando convênios e empresas...</p>';
+ try{
+  const {data:companies,error}=await supabase.rpc('get_company_dashboard');
+  if(error)throw error;
+  const money=c=>cashMoney(c);
+  const companyOptions=(companies||[]).map(c=>'<option value="'+c.company_id+'">'+safe(c.company_name)+' · '+money(c.meal_price_cents)+'</option>').join('');
+  if(!admin){
+   const {data:activeCompanies,error:companyError}=await supabase.from('company_accounts').select('id,name,meal_price_cents').eq('is_active',true).order('name');
+   if(companyError)throw companyError;
+   $('roleContent').innerHTML='<div class="top"><h2>Lançar refeição de empresa</h2><button type="button" class="secondary" id="backCompanyOrders">Voltar</button></div><p class="muted">Use esta tela somente para refeições da Romar ou do Pet Shop. Pedidos normais continuam no fluxo habitual.</p><section class="company-panel"><form id="companyConsumptionForm"><label for="companySelect">Empresa</label><select id="companySelect" required><option value="">Selecione a empresa</option>'+(activeCompanies||[]).map(c=>'<option value="'+c.id+'" data-price="'+c.meal_price_cents+'">'+safe(c.name)+' · '+money(c.meal_price_cents)+'</option>').join('')+'</select><label for="companyEmployeeSelect">Funcionário da empresa</label><select id="companyEmployeeSelect" required><option value="">Selecione primeiro a empresa</option></select><label for="companyQuantity">Quantidade de refeições</label><input id="companyQuantity" type="number" min="1" max="50" step="1" value="1" required><label for="companyNotes">Observação (opcional)</label><input id="companyNotes" maxlength="300" placeholder="Observação do lançamento"><p><strong>Total: <span id="companyConsumptionTotal">R$ 15,00</span></strong></p><button class="primary" type="submit">Registrar consumo na conta da empresa</button></form><div id="companyConsumptionFeedback" class="message" aria-live="polite"></div></section>';
+   const loadEmployees=async()=>{
+    const companyId=$('companySelect').value;
+    $('companyEmployeeSelect').innerHTML='<option value="">Carregando...</option>';
+    if(!companyId){$('companyEmployeeSelect').innerHTML='<option value="">Selecione primeiro a empresa</option>';return;}
+    const {data,error}=await supabase.from('company_employees').select('id,name').eq('company_id',companyId).eq('is_active',true).order('name');
+    if(error){$('companyEmployeeSelect').innerHTML='<option value="">Falha ao carregar</option>';throw error;}
+    $('companyEmployeeSelect').innerHTML='<option value="">Selecione o funcionário</option>'+(data||[]).map(e=>'<option value="'+e.id+'">'+safe(e.name)+'</option>').join('');
+   };
+   const updateTotal=()=>{
+    const option=$('companySelect').selectedOptions[0],price=Number(option?.dataset?.price||0),qty=Math.max(0,Number($('companyQuantity').value||0));
+    $('companyConsumptionTotal').textContent=money(price*qty);
+   };
+   $('companySelect').addEventListener('change',async()=>{await loadEmployees();updateTotal();});
+   $('companyQuantity').addEventListener('input',updateTotal);
+   $('companyConsumptionForm').addEventListener('submit',async e=>{
+    e.preventDefault();const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{
+     if(!$('companySelect').value||!$('companyEmployeeSelect').value)throw new Error('Selecione a empresa e o funcionário.');
+     const {error}=await supabase.rpc('record_company_consumption',{p_company_id:$('companySelect').value,p_employee_id:$('companyEmployeeSelect').value,p_quantity:Number($('companyQuantity').value),p_notes:$('companyNotes').value.trim()||null});
+     if(error)throw error;
+     $('companyConsumptionFeedback').textContent='Consumo lançado com sucesso na conta da empresa. Não houve recebimento em dinheiro.';
+     $('companyConsumptionFeedback').className='message success';
+     $('companyConsumptionForm').reset();await loadEmployees();updateTotal();
+    }catch(err){$('companyConsumptionFeedback').textContent=err.message||'Não foi possível registrar o consumo.';$('companyConsumptionFeedback').className='message error';}
+    finally{btn.disabled=false;}
+   });
+   $('backCompanyOrders').addEventListener('click',()=>role==='SALON'?loadSalonOverview():loadDeliveryOrders());
+   return;
+  }
+
+  const cards=(companies||[]).map(c=>'<article class="company-panel"><div class="top"><h3>'+safe(c.company_name)+'</h3><span class="pill '+(c.is_active?'':'closed')+'">'+(c.is_active?'ATIVA':'INATIVA')+'</span></div><div class="amount">'+money(c.balance_cents)+'</div><small class="muted">Saldo em aberto · '+money(c.meal_price_cents)+' por refeição</small><div class="company-grid"><div><small class="muted">Consumo neste mês</small><strong>'+money(c.month_consumption_cents)+'</strong></div><div><small class="muted">Recebido neste mês</small><strong>'+money(c.month_payment_cents)+'</strong></div><div><small class="muted">Funcionários ativos</small><strong>'+c.employee_count+'</strong></div></div><button type="button" class="secondary" data-company-detail="'+c.company_id+'">Abrir conta e histórico</button></article>').join('');
+  $('roleContent').innerHTML='<div class="top"><div><h2>Convênios e empresas</h2><p class="muted">Romar e Pet Shop · R$ 15,00 por refeição · sem limite mensal</p></div><button type="button" class="secondary" id="refreshCompanyDashboard">Atualizar</button></div><div class="company-grid"><div class="company-panel"><small class="muted">Total a receber</small><div class="amount">'+money((companies||[]).reduce((s,c)=>s+Number(c.balance_cents||0),0))+'</div></div><div class="company-panel"><small class="muted">Recebido neste mês</small><div class="amount">'+money((companies||[]).reduce((s,c)=>s+Number(c.month_payment_cents||0),0))+'</div></div></div><div class="company-section"><h3>Empresas cadastradas</h3><div class="company-list">'+(cards||'<p class="muted">Nenhuma empresa cadastrada.</p>')+'</div></div><section class="company-panel company-section"><h3>Cadastrar empresa</h3><form id="createCompanyForm" class="company-form"><div><label for="newCompanyName">Nome da empresa</label><input id="newCompanyName" required maxlength="100" placeholder="Nome da empresa"></div><div><label for="newCompanyPrice">Preço fixo por refeição (R$)</label><input id="newCompanyPrice" type="number" min="0.01" step="0.01" value="15.00" required></div><button class="primary" type="submit">Cadastrar empresa</button></form><div id="createCompanyFeedback" class="message"></div></section><section class="company-panel"><h3>Conta, funcionários e pagamentos</h3><label for="adminCompanySelect">Empresa</label><select id="adminCompanySelect"><option value="">Selecione uma empresa</option>'+companyOptions+'</select><div id="companyAdminDetail"></div></section><button type="button" class="secondary company-print-hide" id="printCompanyReport">Imprimir relatório mensal / salvar em PDF</button>';
+  $('refreshCompanyDashboard').addEventListener('click',()=>loadCompanyModule('ADMIN'));
+  $('printCompanyReport').addEventListener('click',()=>window.print());
+  $('roleContent').querySelectorAll('[data-company-detail]').forEach(btn=>btn.addEventListener('click',()=>{$('adminCompanySelect').value=btn.dataset.companyDetail;loadCompanyDetail(btn.dataset.companyDetail);}));
+  $('adminCompanySelect').addEventListener('change',()=>{if($('adminCompanySelect').value)loadCompanyDetail($('adminCompanySelect').value);else $('companyAdminDetail').innerHTML='';});
+  $('createCompanyForm').addEventListener('submit',async e=>{
+   e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;
+   try{
+    const name=$('newCompanyName').value.trim(),price=Math.round(Number($('newCompanyPrice').value)*100);
+    const {error}=await supabase.rpc('create_company',{p_name:name,p_meal_price_cents:price});if(error)throw error;
+    $('createCompanyFeedback').textContent='Empresa cadastrada.';$('createCompanyFeedback').className='message success';await loadCompanyModule('ADMIN');
+   }catch(err){$('createCompanyFeedback').textContent=err.message||'Falha ao cadastrar empresa.';$('createCompanyFeedback').className='message error';btn.disabled=false;}
+  });
+ }catch(error){$('roleContent').innerHTML='<p class="error">Não foi possível carregar convênios: '+safe(error.message||error)+'</p>';}
+}
+
+async function loadCompanyDetail(companyId){
+ const box=$('companyAdminDetail');if(!box)return;
+ box.innerHTML='<p class="muted">Carregando conta da empresa...</p>';
+ try{
+  const [employeesResult,consumptionResult,paymentsResult]=await Promise.all([
+   supabase.from('company_employees').select('id,name,is_active').eq('company_id',companyId).order('name'),
+   supabase.from('company_consumptions').select('id,quantity,unit_price_cents,total_cents,notes,status,created_at,company_employees(name)').eq('company_id',companyId).gte('created_at',new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()).order('created_at',{ascending:false}).limit(100),
+   supabase.from('company_payments').select('id,amount_cents,payment_method,notes,received_at').eq('company_id',companyId).gte('received_at',new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString()).order('received_at',{ascending:false}).limit(100)
+  ]);
+  if(employeesResult.error)throw employeesResult.error;if(consumptionResult.error)throw consumptionResult.error;if(paymentsResult.error)throw paymentsResult.error;
+  const employees=employeesResult.data||[],consumptions=consumptionResult.data||[],payments=paymentsResult.data||[];
+  const consumptionRows=consumptions.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleDateString('pt-BR')+'</td><td>'+safe(x.company_employees?.name||'Funcionário')+'</td><td>'+x.quantity+'</td><td>'+cashMoney(x.total_cents)+'</td><td>'+safe(x.status)+'</td></tr>').join('');
+  const paymentRows=payments.map(x=>'<tr><td>'+new Date(x.received_at).toLocaleDateString('pt-BR')+'</td><td>'+cashMoney(x.amount_cents)+'</td><td>'+({CASH:'Dinheiro',PIX:'Pix',CARD:'Cartão'}[x.payment_method]||x.payment_method)+'</td></tr>').join('');
+  box.innerHTML='<div class="company-section"><h3>Funcionários autorizados</h3><form id="addCompanyEmployeeForm" class="company-form"><div><label for="newCompanyEmployee">Nome do funcionário</label><input id="newCompanyEmployee" required maxlength="100" placeholder="Nome completo"></div><button class="primary" type="submit">Cadastrar funcionário</button></form><div class="company-list">'+employees.map(e=>'<div class="company-row"><div><strong>'+safe(e.name)+'</strong><small>'+(e.is_active?'Ativo':'Inativo')+'</small></div><button class="secondary" type="button" data-company-employee="'+e.id+'" data-active="'+e.is_active+'">'+(e.is_active?'Desativar':'Ativar')+'</button></div>').join('')+'</div></div><div class="company-section"><h3>Registrar pagamento recebido</h3><form id="companyPaymentForm" class="company-form"><div><label for="companyPaymentAmount">Valor recebido (R$)</label><input id="companyPaymentAmount" type="number" min="0.01" step="0.01" required placeholder="Ex.: 100,00"></div><div><label for="companyPaymentMethod">Forma de pagamento</label><select id="companyPaymentMethod"><option value="CASH">Dinheiro</option><option value="PIX">Pix</option><option value="CARD">Cartão</option></select></div><div><label for="companyPaymentNote">Observação (opcional)</label><input id="companyPaymentNote" maxlength="300"></div><button class="primary" type="submit">Registrar recebimento</button></form><div id="companyPaymentFeedback" class="message"></div></div><div class="company-section"><h3>Consumo deste mês</h3><table class="company-table"><thead><tr><th>Data</th><th>Funcionário</th><th>Qtd.</th><th>Valor</th><th>Status</th></tr></thead><tbody>'+(consumptionRows||'<tr><td colspan="5">Sem consumo neste mês.</td></tr>')+'</tbody></table></div><div class="company-section"><h3>Pagamentos deste mês</h3><table class="company-table"><thead><tr><th>Data</th><th>Valor</th><th>Forma</th></tr></thead><tbody>'+(paymentRows||'<tr><td colspan="3">Sem pagamentos neste mês.</td></tr>')+'</tbody></table></div>';
+  $('addCompanyEmployeeForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;const {error}=await supabase.rpc('create_company_employee',{p_company_id:companyId,p_name:$('newCompanyEmployee').value.trim()});if(error){alert(error.message);btn.disabled=false;return;}await loadCompanyDetail(companyId);});
+  box.querySelectorAll('[data-company-employee]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;const {error}=await supabase.rpc('set_company_employee_active',{p_employee_id:btn.dataset.companyEmployee,p_active:btn.dataset.active!=='true'});if(error){alert(error.message);btn.disabled=false;return;}await loadCompanyDetail(companyId);}));
+  $('companyPaymentForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const amount=Math.round(Number($('companyPaymentAmount').value)*100);const {error}=await supabase.rpc('record_company_payment',{p_company_id:companyId,p_amount_cents:amount,p_payment_method:$('companyPaymentMethod').value,p_notes:$('companyPaymentNote').value.trim()||null});if(error)throw error;$('companyPaymentFeedback').textContent='Pagamento registrado. O valor entrou no caixa na data de hoje.';$('companyPaymentFeedback').className='message success';await loadCompanyModule('ADMIN');$('adminCompanySelect').value=companyId;await loadCompanyDetail(companyId);}catch(err){$('companyPaymentFeedback').textContent=err.message||'Falha ao registrar pagamento.';$('companyPaymentFeedback').className='message error';btn.disabled=false;}});
+ }catch(error){box.innerHTML='<p class="error">Não foi possível carregar a conta: '+safe(error.message||error)+'</p>';}
 }
 
 function cashMoney(cents){return (Number(cents||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
@@ -447,8 +546,9 @@ async function startSession(user){
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
     try{await loadCashRegisterArea(role,user.id);}catch(cashError){$('cashRegisterArea').textContent='Não foi possível carregar o caixa: '+(cashError.message||cashError);}
     if(role==='ADMIN'){
-      $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p>';
+      $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p><p><button class="primary" id="adminCompanyModule" type="button">Convênios e empresas</button></p>';
       $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());
+      $('adminCompanyModule').addEventListener('click',()=>loadCompanyModule('ADMIN'));
     }else if(role==='SALON'){
       await loadSalonOverview();
     }else if(role==='DELIVERY'){
