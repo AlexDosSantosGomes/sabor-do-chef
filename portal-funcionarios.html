@@ -375,7 +375,7 @@ async function loadDeliveryOrders(){
 
 function cashMoney(cents){return (Number(cents||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function cashInputCents(value){
- const normalized=String(value||'').trim().replace(/\\./g,'').replace(',','.');
+ const normalized=String(value||'').trim().replace(',','.');
  const amount=Number(normalized);
  if(!Number.isFinite(amount)||amount<0||amount>10000000)throw new Error('Informe um valor válido em reais.');
  return Math.round(amount*100);
