@@ -453,7 +453,11 @@ async function loadCompanyModule(role){
 }
 
 async function loadCompanyDetail(companyId,monthValue){
+ // Ao entrar na conta, substitui o painel de empresas pela tela de detalhes.
+ const roleContent=$('roleContent');
+ if(roleContent)roleContent.innerHTML='<div id="companyAdminDetail"></div>';
  const box=$('companyAdminDetail');if(!box)return;
+ window.scrollTo(0,0);
  box.innerHTML='<p class="muted">Carregando conta da empresa...</p>';
  try{
   const selectedMonth=monthValue||new Date().toISOString().slice(0,7);
