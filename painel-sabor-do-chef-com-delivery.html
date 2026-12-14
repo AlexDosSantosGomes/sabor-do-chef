@@ -1676,7 +1676,7 @@ async function loadDeliveryOrders() {
 
   const { data, error } = await supabase
     .from('orders')
-    .select('id, order_number, order_type, status, customer_name, customer_phone, delivery_address, customer_notes, payment_method, total_cents, needs_change, change_for_cents, cancellation_reason, created_at, order_items(product_id, product_name_snapshot, quantity, unit_price_cents, notes, order_item_accompaniments(accompaniment_name, unit_index))')
+    .select('id, order_number, order_type, status, customer_name, customer_phone, delivery_address, customer_notes, payment_method, total_cents, needs_change, change_for_cents, cancellation_reason, created_at, fiado_at, fiado_company_name, fiado_employee_name, fiado_meal_quantity, fiado_total_cents, order_items(product_id, product_name_snapshot, quantity, unit_price_cents, notes, order_item_accompaniments(accompaniment_name, unit_index), products(categories(name)))')
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -1726,6 +1726,8 @@ async function loadDeliveryOrders() {
     const canPrint = ['APROVADO', 'ENVIADO_IMPRESSAO', 'IMPRESSO', 'FALHA_IMPRESSAO', 'ENTREGUE'].includes(order.status);
     const actions = `
       <div class="product-actions" style="margin-top:12px">
+        ${isDeliveryOrder && order.fiado_at ? `<div class="message success"><strong>FIADO · ${escapeHTML(order.fiado_company_name || 'Empresa')}</strong><br>${escapeHTML(order.fiado_employee_name || '')} · ${Number(order.fiado_meal_quantity || 0)} refeição(ões) · ${money(order.fiado_total_cents || 0)}<br>Fora do fechamento do caixa.</div>` : ''}
+        ${isDeliveryOrder && !order.fiado_at ? `<button class="secondary" type="button" data-order-fiado="${order.id}">FIADO · Vincular empresa</button>` : ''}
         ${isPending && isDeliveryOrder ? `
           <button class="primary" type="button" data-order-accept="${order.id}">Aceitar pedido</button>
           <button class="secondary" type="button" data-order-edit="${order.id}">Editar pedido</button>
@@ -1804,6 +1806,40 @@ async function loadDeliveryOrders() {
   $('deliveryOrderHistory').innerHTML = filteredHistory.length
     ? filteredHistory.map(renderOrder).join('')
     : '<p class="muted">Nenhum pedido encontrado com esses filtros.</p>';
+
+  document.querySelectorAll('[data-order-fiado]').forEach(button => button.addEventListener('click', async () => {
+    const orderId=button.dataset.orderFiado, order=deliveryOrdersCache.get(orderId);
+    if(!order)return;
+    const meals=(order.order_items||[]).reduce((sum,item)=>{
+      const product=item.products, category=Array.isArray(product)?product[0]?.categories:product?.categories;
+      const cat=Array.isArray(category)?category[0]?.name:category?.name;
+      return sum+(cat==='Quentinha'?Number(item.quantity||0):0);
+    },0);
+    if(!meals){alert('Este pedido não contém refeições da categoria Quentinha.');return;}
+    const {data:companies,error}=await supabase.from('company_accounts').select('id,name').eq('is_active',true).order('name');
+    if(error){alert(error.message);return;}
+    if(!companies?.length){alert('Nenhuma empresa ativa cadastrada.');return;}
+    const companyList=companies.map((c,i)=>(i+1)+'. '+c.name).join('\n');
+    const choice=window.prompt('Selecione a empresa pelo número:\n'+companyList);
+    if(choice===null)return;
+    const company=companies[Number(choice)-1];
+    if(!company){alert('Empresa inválida.');return;}
+    const {data:employees,error:employeeError}=await supabase.from('company_employees').select('id,name').eq('company_id',company.id).eq('is_active',true).order('name');
+    if(employeeError){alert(employeeError.message);return;}
+    if(!employees?.length){alert('Cadastre um funcionário ativo para esta empresa antes de lançar o FIADO.');return;}
+    const employeeList=employees.map((e,i)=>(i+1)+'. '+e.name).join('\n');
+    const employeeChoice=window.prompt('Selecione o funcionário pelo número:\n'+employeeList);
+    if(employeeChoice===null)return;
+    const employee=employees[Number(employeeChoice)-1];
+    if(!employee){alert('Funcionário inválido.');return;}
+    if(!confirm('Lançar pedido #'+order.order_number+' para '+company.name+' / '+employee.name+'?\n'+meals+' refeição(ões) × R$ 15,00 = '+money(meals*1500)+'\nEste pedido ficará fora do fechamento do caixa.'))return;
+    button.disabled=true;
+    const {error:saveError}=await supabase.rpc('mark_order_as_company_fiado',{p_order_id:orderId,p_company_id:company.id,p_employee_id:employee.id});
+    if(saveError){alert(saveError.message||'Não foi possível lançar o FIADO.');button.disabled=false;return;}
+    await loadDeliveryOrders();
+    alert('FIADO registrado: '+meals+' refeição(ões), total '+money(meals*1500)+'.');
+  }));
+
 }
 
 function printDeliveryTickets(order, ticketType = 'both') {
