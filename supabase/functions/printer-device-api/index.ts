@@ -218,7 +218,7 @@ Deno.serve(async (req: Request) => {
           await db.from("print_jobs").update({ status: "PENDENTE", claimed_at: null, device_id: null, next_attempt_at: new Date(Date.now() + 60000).toISOString(), last_error: "Data do fechamento inválida." }).eq("id", claimed.id);
           return reply({ error: "Data do fechamento inválida." }, 500);
         }
-        const [ordersResult, salonSalesResult, salonPaidResult, salonPendingResult] = await Promise.all([
+        const [ordersResult, salonSalesResult, salonPaidResult, salonPendingResult, deletedOrdersResult] = await Promise.all([
           db.from("orders")
             .select("order_number,order_type,payment_method,total_cents,created_at")
             .eq("status", "ENTREGUE")
@@ -239,12 +239,38 @@ Deno.serve(async (req: Request) => {
             .select("total_cents")
             .eq("order_type", "SALAO").eq("payment_status", "PENDENTE").neq("status", "CANCELADO")
             // Pendências antigas também precisam aparecer no fechamento de hoje.
+            .order("created_at", { ascending: true }),
+          db.from("audit_log").select("entity_id,details")
+            .eq("action", "ORDER_DELETED").eq("entity_type", "order")
+            .gte("created_at", start.toISOString()).lt("created_at", end.toISOString())
             .order("created_at", { ascending: true })
         ]);
-        if (ordersResult.error || salonSalesResult.error || salonPaidResult.error || salonPendingResult.error) {
+        if (ordersResult.error || salonSalesResult.error || salonPaidResult.error || salonPendingResult.error || deletedOrdersResult.error) {
           await db.from("print_jobs").update({ status: "PENDENTE", claimed_at: null, device_id: null, next_attempt_at: new Date(Date.now() + 30000).toISOString(), last_error: "Falha ao consultar as vendas do fechamento diário." }).eq("id", claimed.id);
           return reply({ error: "Não foi possível calcular as vendas do dia." }, 500);
         }
+
+        const deletedAuditRows = deletedOrdersResult.data ?? [];
+        const deletedOrderIds = [...new Set(deletedAuditRows.map((entry: any) => entry.entity_id)
+          .filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
+        const [remainingDeletedOrders, remainingDeletedPrintJobs] = deletedOrderIds.length
+          ? await Promise.all([
+            db.from("orders").select("id").in("id", deletedOrderIds),
+            db.from("print_jobs").select("order_id").in("order_id", deletedOrderIds)
+          ])
+          : [{ data: [], error: null }, { data: [], error: null }];
+        if (remainingDeletedOrders.error || remainingDeletedPrintJobs.error) {
+          await db.from("print_jobs").update({ status: "PENDENTE", claimed_at: null, device_id: null, next_attempt_at: new Date(Date.now() + 30000).toISOString(), last_error: "Falha ao conferir pedidos excluídos no fechamento diário." }).eq("id", claimed.id);
+          return reply({ error: "Não foi possível conferir as exclusões registradas." }, 500);
+        }
+        const orderIdsStillPresent = new Set((remainingDeletedOrders.data ?? []).map((row: any) => row.id));
+        const printOrderIdsStillPresent = new Set((remainingDeletedPrintJobs.data ?? []).map((row: any) => row.order_id));
+        const verifiedDeletedCount = deletedOrderIds.filter(id =>
+          !orderIdsStillPresent.has(id) && !printOrderIdsStillPresent.has(id)
+        ).length;
+        const deletedOrdersTotalCents = deletedAuditRows.reduce(
+          (sum: number, entry: any) => sum + Number(entry.details?.total_cents ?? 0), 0
+        );
 
         const deliveryAndPickup = (ordersResult.data ?? []).map((sale: any) => ({
           source: sale.order_type === "PICKUP" ? "RETIRADA" : "DELIVERY",
@@ -326,7 +352,13 @@ Deno.serve(async (req: Request) => {
               total_cents: totalCents,
               received_total_cents: receivedTotalCents,
               pending_salon_total_cents: pendingSalonTotalCents,
-              pending_salon_count: (salonPendingResult.data ?? []).length
+              pending_salon_count: (salonPendingResult.data ?? []).length,
+              deletion_audit: {
+                deleted_orders_count: deletedOrderIds.length,
+                deleted_orders_total_cents: deletedOrdersTotalCents,
+                verified_deleted_orders_count: verifiedDeletedCount,
+                unverified_deleted_orders_count: deletedOrderIds.length - verifiedDeletedCount
+              }
             }
           }
         });
