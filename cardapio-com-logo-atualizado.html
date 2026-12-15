@@ -334,20 +334,30 @@ async function refreshStoreStatus(){
  return storeIsOpen;
 }
 function message(t,kind='error'){$('message').textContent=t;$('message').className='message '+kind}
+function showMenuLoadError(error){
+ console.error('Falha ao carregar cardápio público:',error);
+ $('categories').textContent='Não foi possível carregar as categorias.';
+ const root=$('products');root.replaceChildren();
+ const notice=document.createElement('p');notice.className='loading';notice.textContent='A conexão falhou ao buscar os pratos. Verifique a internet e tente novamente.';
+ const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.textContent='Tentar novamente';retry.addEventListener('click',()=>load());
+ root.append(notice,retry);
+}
 async function load(){
- await refreshStoreStatus();
- const [c,p]=await Promise.all([
-  supabase.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
-  supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name')
- ]);
+ // A consulta de funcionamento não pode impedir o carregamento dos pratos.
+ try{await refreshStoreStatus()}catch(error){console.warn('Status da loja indisponível; continuando o carregamento do cardápio:',error)}
+ let c,p;
+ try{
+  [c,p]=await Promise.all([
+   supabase.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
+   supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name')
+  ]);
+ }catch(error){showMenuLoadError(error);return}
  if(c.error||p.error){
   const details = [
    c.error ? 'Categorias: ' + c.error.message : '',
    p.error ? 'Produtos: ' + p.error.message : ''
   ].filter(Boolean).join(' | ');
-  $('categories').textContent='Erro ao carregar o cardápio.';
-  $('products').textContent=details || 'O Supabase não retornou os dados.';
-  console.error('Erro ao carregar cardápio:', {categoriesError:c.error, productsError:p.error});
+  showMenuLoadError(new Error(details||'O Supabase não retornou os dados.'));
   return;
  }
  const a=await supabase.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order');
@@ -555,6 +565,6 @@ $('checkout').onsubmit=async e=>{
  }catch(err){message(err.message||'Erro ao enviar. Verifique a conexão e tente novamente.')}
  finally{button.disabled=false;button.textContent=(document.querySelector('input[name="order-type"]:checked')?.value==='PICKUP')?'Confirmar retirada':'Confirmar pedido'}
 };
-load();drawCart();
-setInterval(()=>refreshStoreStatus(),30000);
+load().catch(showMenuLoadError);drawCart();
+setInterval(()=>refreshStoreStatus().catch(error=>console.warn('Falha ao atualizar funcionamento:',error)),30000);
 </script></body></html>
