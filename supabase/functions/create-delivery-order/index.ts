@@ -65,9 +65,11 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Escolha ENTREGA ou RETIRADA NO LOCAL." }, 400, origin);
   }
 
+  const phoneDigits = customerPhone.replace(/\D/g, "");
   if (
     customerName.length < 2 || customerName.length > 100 ||
-    customerPhone.length < 10 || customerPhone.length > 25 ||
+    (orderType === "DELIVERY" && (phoneDigits.length < 10 || phoneDigits.length > 13)) ||
+    (orderType === "PICKUP" && phoneDigits.length > 0 && (phoneDigits.length < 10 || phoneDigits.length > 13)) ||
     (orderType === "DELIVERY" && (deliveryAddress.length < 8 || deliveryAddress.length > 300)) ||
     (orderType === "PICKUP" && deliveryAddress.length > 0)
   ) {
