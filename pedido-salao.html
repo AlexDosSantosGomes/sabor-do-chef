@@ -129,7 +129,7 @@ async function initEmployeeMode(){
   const name=$('customerName').value.trim();
   if(name.length<2){alert('Informe o nome do cliente.');return;}
   if(employeePickupMode){
-   const phone=$('pickupPhone').value.replace(/\\D/g,'');
+   const phone=$('pickupPhone').value.replace(/\D/g,'');
    if(phone.length<10||phone.length>13){alert('Informe o telefone com DDD para o pedido de retirada.');return;}
   }
   customerName=name;$('identitySection').classList.add('hidden');$('menuSection').classList.remove('hidden');
