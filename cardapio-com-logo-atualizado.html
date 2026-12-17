@@ -371,6 +371,12 @@ async function load(){
   showMenuLoadError(new Error(details||'O Supabase não retornou os dados.'));
   return;
  }
+ // Fallback: se o filtro de estoque retornar vazio no navegador, busca produtos ativos e filtra localmente.
+ if(Array.isArray(p.data)&&p.data.length===0){
+  const fallback=await supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).order('name');
+  if(!fallback.error&&Array.isArray(fallback.data)&&fallback.data.length)p.data=fallback.data.filter(item=>Number(item.stock_quantity)>0);
+  else if(fallback.error)console.warn('Consulta alternativa de produtos falhou:',fallback.error.message);
+ }
  const a=await supabase.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order');
  if(a.error) console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',a.error.message);
  const allowedCategories=['quentinha','quentinhas','bebida','bebidas','sobremesa','sobremesas','porcao','porcoes'];
