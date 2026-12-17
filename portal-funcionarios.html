@@ -303,9 +303,16 @@ function showPortal(){ $('loginScreen').classList.add('hidden');$('portalScreen'
 function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderAdminHome(){
   $('roleContent').dataset.salonMode='false';
-  $('roleContent').innerHTML='<section class="admin-dashboard" aria-labelledby="adminDashboardTitle"><div class="admin-hero"><div class="admin-hero-mark" aria-hidden="true">SC</div><div><span class="admin-eyebrow">CENTRAL DE GESTÃO</span><h2 id="adminDashboardTitle">Área administrativa</h2><p>Escolha uma área para continuar a operação do Sabor do Chef.</p></div></div><div class="admin-section-heading"><div><h3>Atalhos de administração</h3><p>As ferramentas estão organizadas por atividade.</p></div></div><div class="admin-shortcuts"><a class="admin-shortcut admin-shortcut-main" href="./painel-sabor-do-chef-com-delivery.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>Painel administrativo</strong><small>Pedidos, produtos, estoque e financeiro</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./equipe-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">♙</span><span class="admin-shortcut-copy"><strong>Funcionários e acessos</strong><small>Gerenciar perfis e permissões</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./qrs-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>QR Codes das mesas</strong><small>Gerar e imprimir os códigos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><button class="admin-shortcut" id="adminSalonOps" type="button"><span class="admin-shortcut-icon" aria-hidden="true">⌂</span><span class="admin-shortcut-copy"><strong>Salão e pagamentos</strong><small>Acompanhar mesas e recebimentos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button><button class="admin-shortcut" id="adminCompanyModule" type="button"><span class="admin-shortcut-icon" aria-hidden="true">▤</span><span class="admin-shortcut-copy"><strong>Convênios e empresas</strong><small>Gerenciar contas e consumo</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button></div></section>';
+  $('roleContent').innerHTML='<section class="admin-dashboard" aria-labelledby="adminDashboardTitle"><div class="admin-hero"><div class="admin-hero-mark" aria-hidden="true">SC</div><div><span class="admin-eyebrow">CENTRAL DE GESTÃO</span><h2 id="adminDashboardTitle">Área administrativa</h2><p>Escolha uma área para continuar a operação do Sabor do Chef.</p></div></div><div class="admin-section-heading"><div><h3>Atalhos de administração</h3><p>As ferramentas estão organizadas por atividade.</p></div></div><div class="admin-shortcuts"><a class="admin-shortcut admin-shortcut-main" href="./painel-sabor-do-chef-com-delivery.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>Painel administrativo</strong><small>Pedidos, produtos, estoque e financeiro</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./equipe-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">♙</span><span class="admin-shortcut-copy"><strong>Funcionários e acessos</strong><small>Gerenciar perfis e permissões</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./qrs-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>QR Codes das mesas</strong><small>Gerar e imprimir os códigos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><button class="admin-shortcut" id="adminSalonOps" type="button"><span class="admin-shortcut-icon" aria-hidden="true">⌂</span><span class="admin-shortcut-copy"><strong>Salão e pagamentos</strong><small>Acompanhar mesas e recebimentos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button><button class="admin-shortcut" id="adminCompanyModule" type="button"><span class="admin-shortcut-icon" aria-hidden="true">▤</span><span class="admin-shortcut-copy"><strong>Convênios e empresas</strong><small>Gerenciar contas e consumo</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button><button class="admin-shortcut" id="adminCashModule" type="button"><span class="admin-shortcut-icon" aria-hidden="true">R$</span><span class="admin-shortcut-copy"><strong>Meu caixa</strong><small>Abertura e fechamento do seu turno</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button></div></section>';
   $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());
   $('adminCompanyModule').addEventListener('click',()=>loadCompanyModule('ADMIN'));
+  $('adminCashModule').addEventListener('click',async()=>{
+    $('roleContent').classList.add('hidden');
+    const area=$('cashRegisterArea');
+    area.classList.remove('hidden');
+    await loadCashRegisterArea(currentPortalRole,currentPortalUserId);
+    area.scrollIntoView({behavior:'smooth',block:'start'});
+  });
 }
 let salonCurrentView='home';
 
@@ -657,7 +664,11 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível abrir o caixa.';button.disabled=false;}
    });
   }
- }catch(error){area.innerHTML='<p class="error">Não foi possível carregar o caixa: '+safe(error.message||error)+'</p>';}
+ }catch(error){
+  area.innerHTML='<p class="error">Não foi possível carregar o caixa: '+safe(error.message||error)+'</p>';
+  area.insertAdjacentHTML('afterbegin','<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromCash">← VOLTAR</button></div>');
+  bindCashRegisterBack(role);
+ }
 }
 
 async function startSession(user){
