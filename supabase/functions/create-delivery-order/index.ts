@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "O atalho do salão permite somente pedidos para retirada." }, 400, origin);
     }
     const authorization = req.headers.get("authorization") || "";
-    const accessToken = authorization.replace(/^Bearer\\s+/i, "").trim();
+    const accessToken = authorization.replace(/^Bearer\s+/i, "").trim();
     if (!accessToken) {
       return jsonResponse({ error: "Entre novamente no portal de funcionários." }, 401, origin);
     }
