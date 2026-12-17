@@ -406,7 +406,8 @@ function renderSalonOverview(tables,pending){
       location.href='./pedido-salao.html?funcionario=1&mesa_id='+encodeURIComponent(btn.dataset.table);
     }));
   }
-  $('refreshSalon').addEventListener('click',()=>loadSalonOverview());
+  const refreshSalonButton=$('refreshSalon');
+  if(refreshSalonButton) refreshSalonButton.addEventListener('click',()=>loadSalonOverview());
   $('roleContent').querySelectorAll('[data-edit-order]').forEach(btn=>btn.addEventListener('click',()=>openSalonOrderEditor(btn.dataset.editOrder)));
   $('roleContent').querySelectorAll('[data-delete-order]').forEach(btn=>btn.addEventListener('click',async()=>{
     if(!confirm('Excluir definitivamente o pedido #'+btn.dataset.orderNumber+'? Essa ação não pode ser desfeita.'))return;
