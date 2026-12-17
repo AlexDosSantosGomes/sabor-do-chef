@@ -120,7 +120,7 @@ begin
  end loop;
  return jsonb_build_object('order_id',v_order_id,'order_number',v_order_number,'total_cents',v_total);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.create_customer_order(p_order_type text, p_customer_name text, p_customer_phone text, p_delivery_address text, p_payment_method text, p_needs_change boolean, p_change_for_cents integer, p_items jsonb, p_customer_notes text DEFAULT NULL::text, p_staff_salon_pickup boolean DEFAULT false)
@@ -184,7 +184,7 @@ begin
 
   return v_result;
 end;
-$function$
+$function$;
 
 
 revoke all on function public.create_delivery_order(text,text,text,text,boolean,integer,jsonb,text,boolean)
