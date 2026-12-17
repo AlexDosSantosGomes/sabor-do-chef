@@ -30,7 +30,7 @@ button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;pad
 <header><h1>Sabor do Chef</h1><p>Cardápio digital · Faça seu pedido com facilidade</p></header>
 <main>
 <section class="card"><h2 id="tableTitle">Validando mesa...</h2><p id="tableMessage" class="muted">Cada cliente faz seu próprio pedido. A mesa permanece disponível.</p></section>
-<section id="identitySection" class="card hidden"><h2>Identificação do cliente</h2><p class="muted">Informe seu nome para identificar seu pedido.</p><label for="customerName">Nome do cliente</label><input id="customerName" maxlength="100" minlength="2" placeholder="Seu nome" autocomplete="name"><button id="identityContinue" style="width:100%;margin-top:12px">Continuar para o cardápio</button></section>
+<section id="identitySection" class="card hidden"><h2>Identificação do cliente</h2><p class="muted">Informe seu nome para identificar seu pedido.</p><label for="customerName">Nome do cliente</label><input id="customerName" maxlength="100" minlength="2" placeholder="Seu nome" autocomplete="name"><div id="pickupPhoneField" class="hidden"><label for="pickupPhone">Telefone do cliente</label><input id="pickupPhone" type="tel" inputmode="tel" maxlength="20" placeholder="DDD + telefone"><p class="muted">Necessário para identificar o pedido de retirada.</p></div><button id="identityContinue" style="width:100%;margin-top:12px">Continuar para o cardápio</button></section>
 <section id="menuSection" class="card hidden"><h2>Cardápio</h2><nav id="customerCategoryNav" class="customer-category-nav hidden" aria-label="Categorias do cardápio"></nav><div id="employeeCategoryFilter" class="hidden"><label for="categoryFilter">Categoria</label><select id="categoryFilter"><option value="">Todas as categorias</option></select></div><div id="products" class="products"></div></section>
 <section id="cartSection" class="card hidden"><h2 id="cartHeading">Seu pedido (0 itens)</h2><p id="checkoutIdentity" class="muted"></p><p id="cartFeedback" aria-live="polite"></p><div id="cart"></div><button id="employeeBackMenu" class="secondary hidden" type="button" style="width:100%;margin-bottom:10px">← Voltar ao cardápio</button><label for="notes">Observação para a equipe (opcional)</label><textarea id="notes" rows="2" maxlength="300" placeholder="Alguma orientação?"></textarea><div id="total" class="total">R$ 0,00</div><label for="paymentMethod">Forma de pagamento (obrigatória)</label><select id="paymentMethod" required><option value="">Selecione</option><option value="CASH">Dinheiro</option><option value="PIX">Pix</option><option value="CARD">Cartão</option></select><div id="cashChangeBox" class="hidden"><label for="needsChange">Precisa de troco?</label><select id="needsChange"><option value="NAO">Não</option><option value="SIM">Sim</option></select><div id="changeValueBox" class="hidden"><label for="changeFor">Vai pagar com quanto? (R$)</label><input id="changeFor" inputmode="decimal" placeholder="Ex.: 50,00"></div></div><button id="sendOrder" style="width:100%;margin-top:14px">Confirmar pedido</button><p class="muted">O pagamento será realizado no caixa após o consumo. A forma escolhida é apenas uma previsão.</p></section>
 <section id="success" class="card hidden"><h2>PEDIDO CONFIRMADO!</h2><p id="successText"></p><div id="successItems"></div><p id="successMessage" class="notice">Seu pedido foi enviado ao restaurante e já está sendo recebido pela nossa equipe.<br><br>Agradecemos pela preferência!<br><br>Após consumir, dirija-se ao caixa para realizar o pagamento.</p><button id="continue" style="width:100%">Fazer outro pedido</button></section>
@@ -47,6 +47,7 @@ const db=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publishable
 const $=id=>document.getElementById(id),token=new URLSearchParams(location.search).get('mesa');
 let cart=new Map(),products=[],categories=[],accompaniments=new Map(),pendingProduct=null,tableNumber=null,tableId=null,customerName='';
 let employeeMode=new URLSearchParams(location.search).get('funcionario')==='1';
+let employeePickupMode=employeeMode&&new URLSearchParams(location.search).get('modalidade')==='retirada';
 let employeeTableId=new URLSearchParams(location.search).get('mesa_id');
 let employeeCartScreenOpen=false;
 function createRequestId(){
@@ -105,21 +106,32 @@ async function loadMenuData(){
  renderProducts();
 }
 async function initEmployeeMode(){
- if(!employeeTableId){$('tableTitle').textContent='Mesa não informada';$('tableMessage').textContent='Volte ao portal e selecione uma mesa.';return;}
+ if(!employeeTableId&&!employeePickupMode){$('tableTitle').textContent='Mesa não informada';$('tableMessage').textContent='Volte ao portal e selecione uma mesa.';return;}
  const {data:sessionData,error:sessionError}=await db.auth.getSession();
  if(sessionError||!sessionData.session){$('tableTitle').textContent='Acesso necessário';$('tableMessage').textContent='Entre novamente no portal de funcionários.';return;}
  const {data:role,error:roleError}=await db.rpc('get_my_access_role');
  if(roleError||!['SALON','ADMIN'].includes(role)){$('tableTitle').textContent='Acesso não autorizado';$('tableMessage').textContent='Esta tela é exclusiva da equipe autorizada do salão.';return;}
- const {data:table,error}=await db.from('restaurant_tables').select('id,table_number,active').eq('id',employeeTableId).maybeSingle();
- if(error||!table||!table.active){$('tableTitle').textContent='Mesa indisponível';$('tableMessage').textContent=error?.message||'Mesa inexistente ou desativada.';return;}
- tableId=table.id;tableNumber=table.table_number;
- $('tableTitle').textContent='Mesa '+tableNumber;
- $('tableMessage').textContent='Registro individual de pedido · funcionário';
+ if(employeePickupMode){
+  tableId=null;tableNumber=null;
+  $('tableTitle').textContent='Pedido para retirada';
+  $('tableMessage').textContent='Pedido registrado como RETIRADA e enviado automaticamente para impressão.';
+  $('pickupPhoneField').classList.remove('hidden');
+ }else{
+  const {data:table,error}=await db.from('restaurant_tables').select('id,table_number,active').eq('id',employeeTableId).maybeSingle();
+  if(error||!table||!table.active){$('tableTitle').textContent='Mesa indisponível';$('tableMessage').textContent=error?.message||'Mesa inexistente ou desativada.';return;}
+  tableId=table.id;tableNumber=table.table_number;
+  $('tableTitle').textContent='Mesa '+tableNumber;
+  $('tableMessage').textContent='Registro individual de pedido · funcionário';
+ }
  try{await loadMenuData();}catch(e){$('tableMessage').textContent=e.message||'Não foi possível carregar o cardápio.';return;}
  $('identitySection').classList.remove('hidden');
  $('identityContinue').addEventListener('click',()=>{
   const name=$('customerName').value.trim();
   if(name.length<2){alert('Informe o nome do cliente.');return;}
+  if(employeePickupMode){
+   const phone=$('pickupPhone').value.replace(/\\D/g,'');
+   if(phone.length<10||phone.length>13){alert('Informe o telefone com DDD para o pedido de retirada.');return;}
+  }
   customerName=name;$('identitySection').classList.add('hidden');$('menuSection').classList.remove('hidden');
  });
  $('employeeBackMenu').classList.remove('hidden');
@@ -288,17 +300,28 @@ async function submitOrder(){
  sessionStorage.setItem(requestStorageKey,requestId);
  const payload=rows.flatMap(x=>x.units.map(unit=>({product_id:x.product.id,quantity:1,notes:unit.notes||'',accompaniments_by_unit:[isQuentinha(x.product)?unit.sides:[]]})));
  const args={p_customer_name:customerName.trim(),p_payment_method:payment,p_needs_change:needsChange,p_change_for_cents:changeForCents,p_items:payload,p_customer_notes:$('notes').value.trim(),p_request_id:requestId};
- const result=employeeMode
-  ? await db.rpc('create_salon_staff_individual_order',{...args,p_table_id:tableId})
-  : await db.rpc('create_salon_qr_individual_order',{...args,p_qr_token:token});
+ let result;
+ if(employeePickupMode){
+  const pickupItems=rows.map(x=>({product_id:x.product.id,quantity:x.units.length,accompaniments_by_unit:x.units.map(unit=>isQuentinha(x.product)?unit.sides:[]),notes_by_unit:x.units.map(unit=>unit.notes||'')}));
+  result=await db.functions.invoke('create-delivery-order',{body:{order_type:'PICKUP',staff_salon_pickup:true,customer_name:customerName.trim(),customer_phone:$('pickupPhone').value.trim(),delivery_address:'',payment_method:payment,needs_change:needsChange,change_for_cents:changeForCents,items:pickupItems,customer_notes:$('notes').value.trim()}});
+ }else if(employeeMode){
+  result=await db.rpc('create_salon_staff_individual_order',{...args,p_table_id:tableId});
+ }else{
+  result=await db.rpc('create_salon_qr_individual_order',{...args,p_qr_token:token});
+ }
  $('sendOrder').disabled=false;$('sendOrder').textContent='Confirmar pedido';
  if(result.error){alert(result.error.message);return;}
+ if(result.data?.error){alert(result.data.error);return;}
  const data=result.data||{};
- $('successText').textContent='Pedido nº '+data.order_number+' · Cliente: '+customerName+' · Mesa '+tableNumber+' · Total: '+money(data.total_cents);
+ $('successText').textContent=employeePickupMode
+  ? 'Pedido nº '+data.order_number+' · RETIRADA · Cliente: '+customerName+' · Total: '+money(data.total_cents)
+  : 'Pedido nº '+data.order_number+' · Cliente: '+customerName+' · Mesa '+tableNumber+' · Total: '+money(data.total_cents);
  $('successItems').innerHTML='<strong>Itens registrados</strong><ul>'+rows.flatMap(x=>x.units.map((unit,i)=>'<li>'+esc(x.product.name)+(x.units.length>1?' · Unidade '+(i+1):'')+' — '+money(x.product.price_cents)+(unit.notes?' · Obs.: '+esc(unit.notes):'')+'</li>')).join('')+'</ul>';
- $('successMessage').textContent=employeeMode
-  ? 'Pedido registrado e enviado para a equipe. O pagamento ficará pendente até o cliente quitar no caixa.'
-  : 'Seu pedido foi enviado ao restaurante e já está sendo recebido pela nossa equipe.\n\nAgradecemos pela preferência!\n\nApós consumir, dirija-se ao caixa para realizar o pagamento.';
+ $('successMessage').textContent=employeePickupMode
+  ? 'RETIRADA · Pedido aprovado automaticamente e enviado para a fila de impressão.'
+  : employeeMode
+   ? 'Pedido registrado e enviado para a equipe. O pagamento ficará pendente até o cliente quitar no caixa.'
+   : 'Seu pedido foi enviado ao restaurante e já está sendo recebido pela nossa equipe.\n\nAgradecemos pela preferência!\n\nApós consumir, dirija-se ao caixa para realizar o pagamento.';
  $('successMessage').style.whiteSpace='pre-line';
  $('success').classList.remove('hidden');$('cartSection').classList.add('hidden');$('cartDock').classList.add('hidden');$('menuSection').classList.add('hidden');$('identitySection').classList.add('hidden');
  cart.clear();employeeCartScreenOpen=false;$('notes').value='';$('paymentMethod').value='';$('needsChange').value='NAO';$('changeFor').value='';$('cashChangeBox').classList.add('hidden');$('changeValueBox').classList.add('hidden');
