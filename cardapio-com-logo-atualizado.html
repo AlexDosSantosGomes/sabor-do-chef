@@ -282,13 +282,24 @@ async function loadSupabaseLibrary(){
   'https://esm.sh/@supabase/supabase-js@2',
   'https://unpkg.com/@supabase/supabase-js@2/+esm'
  ];
+ const timeoutMs=8000;
  let lastError;
  for(const source of sources){
+  let timeoutId;
   try{
-   const library=await import(source);
+   // Uma CDN lenta não pode bloquear indefinidamente as fontes seguintes.
+   const timeout=new Promise((_,reject)=>{
+    timeoutId=setTimeout(()=>reject(new Error('Tempo limite excedido ao carregar a biblioteca Supabase.')),timeoutMs);
+   });
+   const library=await Promise.race([import(source),timeout]);
    if(typeof library.createClient==='function')return library;
    throw new Error('A biblioteca carregada não disponibilizou createClient.');
-  }catch(error){lastError=error;console.warn('Falha ao carregar biblioteca Supabase:',source,error);}
+  }catch(error){
+   lastError=error;
+   console.warn('Falha ao carregar biblioteca Supabase:',source,error);
+  }finally{
+   if(timeoutId)clearTimeout(timeoutId);
+  }
  }
  throw lastError||new Error('Não foi possível carregar a biblioteca do cardápio.');
 }
