@@ -65,9 +65,11 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Escolha ENTREGA ou RETIRADA NO LOCAL." }, 400, origin);
   }
 
+  const phoneDigits = customerPhone.replace(/\D/g, "");
   if (
     customerName.length < 2 || customerName.length > 100 ||
-    customerPhone.length < 10 || customerPhone.length > 25 ||
+    (orderType === "DELIVERY" && (phoneDigits.length < 10 || phoneDigits.length > 13)) ||
+    (orderType === "PICKUP" && phoneDigits.length > 0 && (phoneDigits.length < 10 || phoneDigits.length > 13)) ||
     (orderType === "DELIVERY" && (deliveryAddress.length < 8 || deliveryAddress.length > 300)) ||
     (orderType === "PICKUP" && deliveryAddress.length > 0)
   ) {
@@ -117,6 +119,36 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, secretKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  // A equipe do salão pode registrar retirada pelo próprio portal.
+  // O JWT é validado no Auth e o perfil é confirmado no banco; o sinalizador
+  // enviado pelo navegador, sozinho, nunca concede autorização.
+  if (body.staff_salon_pickup === true) {
+    if (orderType !== "PICKUP") {
+      return jsonResponse({ error: "O atalho do salão permite somente pedidos para retirada." }, 400, origin);
+    }
+    const authorization = req.headers.get("authorization") || "";
+    const accessToken = authorization.replace(/^Bearer\s+/i, "").trim();
+    if (!accessToken) {
+      return jsonResponse({ error: "Entre novamente no portal de funcionários." }, 401, origin);
+    }
+    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    if (authError || !authData.user) {
+      return jsonResponse({ error: "Sessão do funcionário inválida. Entre novamente." }, 401, origin);
+    }
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
+    if (!anonKey) {
+      return jsonResponse({ error: "Configuração de autenticação do servidor indisponível." }, 500, origin);
+    }
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: role, error: roleError } = await userClient.rpc("get_my_access_role");
+    if (roleError || !["SALON", "ADMIN"].includes(String(role))) {
+      return jsonResponse({ error: "Acesso restrito à equipe autorizada do salão." }, 403, origin);
+    }
+  }
 
   const { data, error } = await admin.rpc("create_customer_order", {
     p_order_type: orderType,
