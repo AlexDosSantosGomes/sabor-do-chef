@@ -986,8 +986,9 @@ async function loadCashRegisterAudit(){
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
         ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Total esperado dos pedidos pagos','Total recebido informado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
-          const diff=Number(row.total_received_difference_cents??row.difference_cents??0);
-          const diffText=row.closed_at?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'—';
+          const hasNewTotalCheck=row.total_received_difference_cents!=null;
+          const diff=Number(row.total_received_difference_cents||0);
+          const diffText=row.closed_at?(hasNewTotalCheck?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'Fechamento antigo'):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
           return '<tr>'+
@@ -999,8 +1000,8 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.pix_sales_cents==null?'—':formatMoneyCents(row.pix_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.card_sales_cents==null?'—':formatMoneyCents(row.card_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.total_sales_cents==null?'—':formatMoneyCents(row.total_sales_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_total_received_cents==null?(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents)):formatMoneyCents(row.expected_total_received_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_total_received_cents==null?(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents)):formatMoneyCents(row.counted_total_received_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_total_received_cents==null?'—':formatMoneyCents(row.expected_total_received_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_total_received_cents==null?'—':formatMoneyCents(row.counted_total_received_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
