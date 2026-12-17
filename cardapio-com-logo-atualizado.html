@@ -324,7 +324,7 @@ const supabase=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publi
 const $=id=>document.getElementById(id), money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const VAPID_PUBLIC_KEY='BIgr6BkiyOkvhJDxuLQzyMl0tgBsDH82KsQciYF41a2rJ7WsRtPluX4kgtHJthctbK4sOV2ujKteF_zjLp0cIjg';let pushSubscription=null;
 function urlBase64ToUint8Array(v){const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
-async function loadPushSubscription(){if(!('serviceWorker'in navigator)||!('PushManager'in window))return null;const r=await navigator.serviceWorker.register('./sw.js');pushSubscription=await r.pushManager.getSubscription();return pushSubscription;}
+async function loadPushSubscription(){if(!('serviceWorker'in navigator)||!('PushManager'in window))return null;const r=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async r=>{try{await r.update();}catch{}return r;});pushSubscription=await r.pushManager.getSubscription();return pushSubscription;}
 loadPushSubscription().then(x=>{if(x)pushSubscription=x;}).catch(()=>{});
 
 
