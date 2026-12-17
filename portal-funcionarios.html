@@ -195,6 +195,26 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 .portal-back-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 11px;border:1px solid #e5c4c6;border-radius:9px;background:#fff;color:#a10e18;font-size:12px;font-weight:850;white-space:nowrap;cursor:pointer}
 .salon-top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 @media(max-width:600px){.salon-top-actions{width:100%}.salon-top-actions button{flex:1}}
+
+/* Painel inicial do salão: atalhos com dimensões iguais e hierarquia simples */
+.salon-home{padding:2px 0 12px}
+.salon-home-hero{padding:18px 18px 16px;background:linear-gradient(120deg,#7d0b12,#b5121b 72%,#cf2931);border-radius:16px;color:#fff;box-shadow:0 7px 20px #8e101a18}
+.salon-home-hero h2{margin:0 0 3px;font-size:21px;color:#fff}
+.salon-home-hero p{margin:0;color:#ffe9ea;font-size:12px}
+.salon-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.salon-home-tile{width:100%;height:124px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 10px;text-align:center;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 3px 12px #20263808}
+.salon-home-tile:hover{border-color:#dba5a8;background:#fffafa}
+.salon-home-tile .tile-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#fff0f1;color:var(--red);font-size:21px;font-weight:900}
+.salon-home-tile strong{font-size:13px;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.salon-home-tile small{font-size:11px;line-height:1.2;color:var(--muted);font-weight:600}
+.salon-home-tile .tile-count{font-size:11px;font-weight:850;color:var(--red)}
+.salon-home-section-title{font-size:14px;font-weight:900;margin:18px 2px 9px}
+.salon-home-secondary{display:flex;align-items:center;gap:11px;width:100%;min-height:58px;margin:8px 0;padding:12px 14px;text-align:left;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:0 2px 8px #20263806}
+.salon-home-secondary .tile-icon{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#f1f2f5;color:#454b57;font-size:18px}
+.salon-home-secondary strong{font-size:12px;line-height:1.3;flex:1}
+.salon-home-secondary .arrow{color:#969ba5;font-size:20px}
+.salon-home-refresh{width:100%;margin-top:10px;background:#f1f2f5;color:#343944}
+@media(max-width:420px){.salon-home-grid{gap:8px}.salon-home-tile{height:124px;padding:10px 8px}.salon-home-tile strong{font-size:12px}.salon-home-secondary{padding:11px 12px}}
 </style>
 </head>
 <body>
@@ -286,7 +306,7 @@ function renderAdminHome(){
   $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());
   $('adminCompanyModule').addEventListener('click',()=>loadCompanyModule('ADMIN'));
 }
-let salonCurrentView='tables';
+let salonCurrentView='home';
 
 let salonMenuCache=null;
 let salonEditOrder=null;
@@ -321,7 +341,7 @@ async function loadSalonMenuManagement(){
   };
   const tabs=categories.map(cat=>'<button type="button" class="'+(cat===activeCategory?'active':'')+'" data-menu-category="'+safe(cat)+'">'+safe(cat)+'</button>').join('');
   $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromMenu">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalonMenu">Atualizar</button></div><div class="card"><h2>Disponibilidade do cardápio</h2><p class="muted">Selecione uma categoria para ativar ou desativar seus itens. Esta tela não mostra nem permite alterar o estoque, preços ou cadastros.</p><div class="salon-manage-tabs" id="salonManageTabs">'+tabs+'</div><div class="salon-manage-list" id="salonManageList"></div></div>';
-  $('backFromMenu').addEventListener('click',()=>{salonCurrentView='tables';loadSalonOverview();});
+  $('backFromMenu').addEventListener('click',()=>{salonCurrentView='home';loadSalonOverview();});
   $('refreshSalonMenu').addEventListener('click',loadSalonMenuManagement);
   $('salonManageTabs').querySelectorAll('[data-menu-category]').forEach(btn=>btn.addEventListener('click',()=>{activeCategory=btn.dataset.menuCategory;renderCategory();}));
   renderCategory();
@@ -361,20 +381,26 @@ async function openSalonOrderEditor(orderId){
 
 function renderSalonOverview(tables,pending){
   const paymentLabel=m=>m==='CASH'?'Dinheiro':m==='PIX'?'Pix':m==='CARD'?'Cartão':'Não informado';
-  if(salonCurrentView==='pending'){
+  if(salonCurrentView==='home'){
+    $('roleContent').innerHTML='<section class="salon-home"><div class="salon-home-hero"><h2>Sabor do Chef</h2><p>PAINEL DO FUNCIONÁRIO · SALÃO</p></div><h3 class="salon-home-section-title">Olá, funcionário! O que deseja fazer?</h3><div class="salon-home-grid"><button type="button" class="salon-home-tile" id="salonHomeTables"><span class="tile-icon" aria-hidden="true">▦</span><strong>Mesas</strong><small>Acessar mesas e lançar pedidos</small></button><button type="button" class="salon-home-tile" id="salonHomePickup"><span class="tile-icon" aria-hidden="true">▣</span><strong>Retirada</strong><small>Pedidos para buscar no local</small></button><button type="button" class="salon-home-tile" id="salonHomePending"><span class="tile-icon" aria-hidden="true">◷</span><strong>Aguardando pagamento</strong><span class="tile-count">'+pending.length+' '+(pending.length===1?'pedido pendente':'pedidos pendentes')+'</span></button><button type="button" class="salon-home-tile" id="salonHomeCash"><span class="tile-icon" aria-hidden="true">R$</span><strong>Caixa</strong><small>Abertura e fechamento</small></button></div><h3 class="salon-home-section-title">Outras funções</h3><button type="button" class="salon-home-secondary" id="salonHomeCompany"><span class="tile-icon" aria-hidden="true">▤</span><strong>Lançar refeição de empresa</strong><span class="arrow" aria-hidden="true">›</span></button><button type="button" class="salon-home-secondary" id="salonHomeAvailability"><span class="tile-icon" aria-hidden="true">⚙</span><strong>Ativar / desativar produtos e acompanhamentos</strong><span class="arrow" aria-hidden="true">›</span></button><button type="button" class="secondary salon-home-refresh" id="salonHomeRefresh">↻ Atualizar informações</button></section>';
+    $('salonHomeTables').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
+    $('salonHomePickup').addEventListener('click',()=>{location.href='./pedido-salao.html?funcionario=1&modalidade=retirada';});
+    $('salonHomePending').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
+    $('salonHomeCash').addEventListener('click',()=> $('cashRegisterArea').scrollIntoView({behavior:'smooth',block:'start'}));
+    $('salonHomeCompany').addEventListener('click',()=>loadCompanyModule('SALON'));
+    $('salonHomeAvailability').addEventListener('click',loadSalonMenuManagement);
+    $('salonHomeRefresh').addEventListener('click',()=>loadSalonOverview());
+  }else if(salonCurrentView==='pending'){
     const rows=pending.map(o=>{
       const table=Array.isArray(o.restaurant_tables)?o.restaurant_tables[0]:o.restaurant_tables;
       return '<article class="salon-order-history"><div class="source">PAGAMENTO PENDENTE · MESA '+safe(table?.table_number??'N/I')+'</div><strong>Pedido #'+safe(o.order_number)+' · '+safe(o.customer_name||'Cliente')+'</strong><p class="muted">Mesa '+safe(table?.table_number??'N/I')+' · Total: '+money(o.total_cents)+'</p><p class="muted">Forma informada: '+paymentLabel(o.payment_method)+' · '+new Date(o.created_at).toLocaleString('pt-BR')+'</p>'+(o.customer_notes?'<p class="muted"><strong>Observação do cliente:</strong> '+safe(o.customer_notes)+'</p>':'')+'<div class="actions"><button type="button" class="primary" data-settle="'+o.id+'">Confirmar pagamento</button></div><details class="salon-order-options"><summary>Opções do pedido</summary><div class="actions"><button type="button" class="secondary" data-edit-order="'+o.id+'">Editar pedido</button><button type="button" class="secondary" data-delete-order="'+o.id+'" data-order-number="'+safe(o.order_number)+'">Excluir pedido</button></div></details></article>';
     }).join('');
     $('roleContent').innerHTML='<div class="salon-screen-nav"><button type="button" class="secondary" id="backToSalon">← VOLTAR PARA O SALÃO</button><button type="button" class="secondary" id="refreshSalon">Atualizar</button></div><div class="card salon-pending-screen"><div class="top"><div><h2>Pedidos aguardando pagamento</h2><p class="muted">Confira e confirme a forma realmente recebida no caixa.</p></div><span class="pending-count">'+pending.length+'</span></div>'+(rows||'<p class="muted">Não há pedidos pendentes de pagamento.</p>')+'</div>';
-    $('backToSalon').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
+    $('backToSalon').addEventListener('click',()=>{salonCurrentView='home';renderSalonOverview(tables,pending);});
   }else{
     const cards=tables.map(t=>'<button type="button" class="salon-table-tile available" data-table="'+t.id+'" '+(!t.active?'disabled':'')+'><span class="big">MESA '+safe(t.table_number)+'</span><span class="table-state">'+(t.active?'DISPONÍVEL':'DESATIVADA')+'</span></button>').join('');
-    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><div class="salon-top-actions">'+(currentPortalRole==='ADMIN'?'<button type="button" class="portal-back-button" id="backSalonToAdmin">← Voltar</button>':'')+'<button class="secondary" id="refreshSalon">Atualizar</button></div></div><button type="button" class="pending-jump" id="goPendingPayments"><strong>PEDIDOS AGUARDANDO PAGAMENTO</strong><span class="pending-count">'+pending.length+'</span></button><button type="button" class="pending-jump" id="goCompanyMeals"><strong>LANÇAR REFEIÇÃO DE EMPRESA</strong><span class="pending-count">R$ 15</span></button><button type="button" class="pending-jump" id="goSalonMenu"><strong>ATIVAR / DESATIVAR PRODUTOS E ACOMPANHAMENTOS</strong><span class="pending-count">⚙</span></button><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
-    if($('backSalonToAdmin'))$('backSalonToAdmin').addEventListener('click',renderAdminHome);
-    $('goPendingPayments').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
-    $('goCompanyMeals').addEventListener('click',()=>loadCompanyModule('SALON'));
-    $('goSalonMenu').addEventListener('click',loadSalonMenuManagement);
+    $('roleContent').innerHTML='<div class="top"><div><h2>Salão · 10 mesas</h2><p class="muted">Selecione uma mesa para registrar um novo pedido.</p></div><div class="salon-top-actions"><button type="button" class="portal-back-button" id="backSalonHome">← Painel inicial</button><button class="secondary" id="refreshSalon">Atualizar</button></div></div><div class="salon-table-grid">'+(cards||'<p class="muted">Nenhuma mesa cadastrada.</p>')+'</div>';
+    $('backSalonHome').addEventListener('click',()=>{salonCurrentView='home';renderSalonOverview(tables,pending);});
     $('roleContent').querySelectorAll('[data-table]').forEach(btn=>btn.addEventListener('click',()=>{
       if(btn.disabled)return;
       location.href='./pedido-salao.html?funcionario=1&mesa_id='+encodeURIComponent(btn.dataset.table);
