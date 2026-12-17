@@ -246,7 +246,7 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 <section id="portalScreen" class="hidden">
 <div class="card">
 <div class="top"><div><h2 id="welcomeTitle">Área do funcionário</h2><div id="roleLabel" class="muted"></div></div><a class="link secondary" href="./painel-sabor-do-chef-com-delivery.html" id="adminLink">Painel administrativo</a></div>
-<section id="cashRegisterArea" class="card" aria-live="polite"><p class="muted">Carregando caixa...</p></section>
+<section id="cashRegisterArea" class="card hidden" aria-live="polite"></section>
 <div id="roleContent"></div>
 <div id="portalMessage" class="message" aria-live="polite"></div>
 </div>
@@ -278,6 +278,7 @@ const $=id=>document.getElementById(id);
 const money=c=>(Number(c||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 let salonRealtimeChannel=null;
 let currentPortalRole=null;
+let currentPortalUserId=null;
 let paymentOrderBeingConfirmed=null;
 function closePaymentConfirm(){ $('paymentConfirmModal').classList.add('hidden'); paymentOrderBeingConfirmed=null; }
 $('cancelPaymentConfirm').addEventListener('click',closePaymentConfirm);
@@ -386,7 +387,13 @@ function renderSalonOverview(tables,pending){
     $('salonHomeTables').addEventListener('click',()=>{salonCurrentView='tables';renderSalonOverview(tables,pending);});
     $('salonHomePickup').addEventListener('click',()=>{location.href='./pedido-salao.html?funcionario=1&modalidade=retirada';});
     $('salonHomePending').addEventListener('click',()=>{salonCurrentView='pending';renderSalonOverview(tables,pending);});
-    $('salonHomeCash').addEventListener('click',()=> $('cashRegisterArea').scrollIntoView({behavior:'smooth',block:'start'}));
+    $('salonHomeCash').addEventListener('click',async()=>{
+      $('roleContent').classList.add('hidden');
+      const area=$('cashRegisterArea');
+      area.classList.remove('hidden');
+      await loadCashRegisterArea(currentPortalRole,currentPortalUserId);
+      area.scrollIntoView({behavior:'smooth',block:'start'});
+    });
     $('salonHomeCompany').addEventListener('click',()=>loadCompanyModule('SALON'));
     $('salonHomeAvailability').addEventListener('click',loadSalonMenuManagement);
     $('salonHomeRefresh').addEventListener('click',()=>loadSalonOverview());
@@ -584,6 +591,16 @@ function cashInputCents(value){
  if(!Number.isFinite(amount)||amount<0||amount>10000000)throw new Error('Informe um valor válido em reais.');
  return Math.round(amount*100);
 }
+function bindCashRegisterBack(role){
+ const back=$('backFromCash');
+ if(!back)return;
+ back.addEventListener('click',()=>{
+  $('cashRegisterArea').classList.add('hidden');
+  $('roleContent').classList.remove('hidden');
+  if(role==='SALON'){salonCurrentView='home';loadSalonOverview();}
+  else renderAdminHome();
+ });
+}
 async function loadCashRegisterArea(role,userId,feedback=''){
  const area=$('cashRegisterArea');
  if(role==='DELIVERY'){
@@ -591,7 +608,6 @@ async function loadCashRegisterArea(role,userId,feedback=''){
   area.innerHTML='';
   return;
  }
- area.classList.remove('hidden');
  area.innerHTML='<p class="muted">Consultando seu caixa...</p>';
  try{
   const {data:session,error}=await supabase.from('cash_register_sessions')
@@ -608,6 +624,8 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">Informe a soma que realmente recebeu em Dinheiro, Pix e Cartão. O sistema compara com o total dos pedidos pagos, sem depender da forma escolhida inicialmente. O dinheiro inicial e os recebimentos de empresas ficam separados.</p>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
+   area.insertAdjacentHTML('afterbegin','<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromCash">← VOLTAR</button></div>');
+   bindCashRegisterBack(role);
    $('cashRegisterCloseForm').addEventListener('submit',async e=>{
     e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
@@ -627,6 +645,8 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<input id="cashRegisterOpening" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
     '<button class="primary" type="submit">Abrir meu caixa</button></form>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
+   area.insertAdjacentHTML('afterbegin','<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromCash">← VOLTAR</button></div>');
+   bindCashRegisterBack(role);
    $('cashRegisterOpenForm').addEventListener('submit',async e=>{
     e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
@@ -650,7 +670,8 @@ async function startSession(user){
     $('welcomeTitle').textContent='Bem-vindo(a)';
     $('roleLabel').textContent='Perfil identificado: '+role;
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
-    try{await loadCashRegisterArea(role,user.id);}catch(cashError){$('cashRegisterArea').textContent='Não foi possível carregar o caixa: '+(cashError.message||cashError);}
+    currentPortalUserId=user.id;
+    $('cashRegisterArea').classList.add('hidden');
     if(role==='ADMIN'){
       if(new URLSearchParams(window.location.search).get('abrir')==='fiado'){
         await loadCompanyModule('ADMIN',true);
