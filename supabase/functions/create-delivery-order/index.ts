@@ -160,6 +160,8 @@ Deno.serve(async (req: Request) => {
     p_change_for_cents: needsChange ? changeForCents : null,
     p_items: items,
     p_customer_notes: customerNotes || null,
+    // Só é true depois da validação do JWT e do perfil SALON/ADMIN acima.
+    p_staff_salon_pickup: body.staff_salon_pickup === true,
   });
 
   if (error) {
