@@ -145,6 +145,52 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 
 @media print{header,#loginScreen,#passwordScreen,#logoutBtn,#cashRegisterArea,.company-print-hide,.salon-screen-nav,.actions{display:none!important}body{background:#fff}.card,.company-panel{box-shadow:none;border:0}main{width:100%;margin:0}}
 
+
+/* Portal administrativo: organização visual sem alterar permissões ou operações */
+#adminLink{display:none!important}
+#portalScreen>.card{padding:0;background:transparent;border:0;box-shadow:none}
+#portalScreen>.card>.top{padding:20px 22px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 5px 20px #20263808}
+#portalScreen>.card>.top h2{font-size:22px;margin:0 0 3px}
+#roleLabel{display:inline-flex;align-items:center;gap:6px;font-weight:750}
+#roleLabel:before{content:"";width:8px;height:8px;border-radius:50%;background:#16834a}
+#cashRegisterArea{margin:14px 0 18px;padding:20px 22px;border:1px solid #efd0d2;border-radius:16px;background:linear-gradient(135deg,#fff 0%,#fff8f8 100%);box-shadow:0 5px 20px #20263808}
+#cashRegisterArea h2{display:flex;align-items:center;gap:9px;font-size:18px;margin:0 0 7px}
+#cashRegisterArea h2:before{content:"R$";display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff0f1;color:var(--red);font-size:13px;font-weight:900}
+#cashRegisterArea form{max-width:440px}
+#cashRegisterArea input{max-width:100%}
+#cashRegisterArea form button{min-width:170px;margin-top:12px}
+.admin-dashboard{padding:4px 0 8px}
+.admin-hero{display:flex;align-items:center;gap:15px;padding:20px;border-radius:16px;background:linear-gradient(120deg,#7d0b12,#b5121b 72%,#cf2931);color:#fff;box-shadow:0 8px 22px #8e101a20}
+.admin-hero-mark{flex:0 0 52px;width:52px;height:52px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:15px;background:#ffffff18;font-weight:950;letter-spacing:-1px}
+.admin-eyebrow{display:block;font-size:10px;letter-spacing:1.3px;font-weight:850;opacity:.82;margin-bottom:3px}
+.admin-hero h2{font-size:21px;margin:0 0 3px}
+.admin-hero p{font-size:13px;margin:0;color:#ffe9ea}
+.admin-section-heading{display:flex;align-items:end;justify-content:space-between;margin:22px 2px 11px}
+.admin-section-heading h3{font-size:16px;margin:0 0 3px}
+.admin-section-heading p{font-size:12px;color:var(--muted);margin:0}
+.admin-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.admin-shortcut{display:flex;align-items:center;gap:12px;min-width:0;min-height:82px;padding:14px;text-align:left;text-decoration:none;color:var(--text);background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 3px 12px #20263808;transition:border-color .15s,transform .15s}
+.admin-shortcut:hover{border-color:#dba5a8;transform:translateY(-1px)}
+.admin-shortcut-main{grid-column:1/-1;border-color:#e8c1c3;background:#fffafa}
+.admin-shortcut-icon{flex:0 0 39px;width:39px;height:39px;display:grid;place-items:center;border-radius:11px;background:#fff0f1;color:var(--red);font-size:20px;font-weight:900}
+.admin-shortcut-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.admin-shortcut-copy strong{font-size:13px;line-height:1.25}
+.admin-shortcut-copy small{font-size:11px;line-height:1.35;color:var(--muted);font-weight:500}
+.admin-shortcut-arrow{font-size:23px;color:#a0a5ae;line-height:1}
+.admin-shortcut-main .admin-shortcut-icon{background:var(--red);color:#fff}
+@media(max-width:600px){
+ #portalScreen>.card>.top{padding:16px}
+ #portalScreen>.card>.top h2{font-size:20px}
+ #cashRegisterArea{padding:17px;margin:10px 0 15px}
+ .admin-hero{padding:17px;gap:12px}
+ .admin-hero-mark{width:44px;height:44px;flex-basis:44px}
+ .admin-hero h2{font-size:19px}
+ .admin-hero p{font-size:12px}
+ .admin-shortcuts{grid-template-columns:1fr;gap:8px}
+ .admin-shortcut,.admin-shortcut-main{grid-column:auto;min-height:72px;padding:12px}
+ .admin-shortcut-copy strong{font-size:13px}
+}
+
 </style>
 </head>
 <body>
@@ -569,7 +615,7 @@ async function startSession(user){
         await loadCompanyModule('ADMIN',true);
         return;
       }
-      $('roleContent').innerHTML='<p>Seu perfil é de administrador. Use os atalhos abaixo para administrar o sistema.</p><p><a class="link primary" href="./painel-sabor-do-chef-com-delivery.html">Painel administrativo</a></p><p><a class="link secondary" href="./equipe-salao.html">Gerenciar perfis de funcionários</a></p><p><a class="link secondary" href="./qrs-salao.html">Gerar e imprimir QR Codes das mesas</a></p><p><button class="primary" id="adminSalonOps" type="button">Operação do salão e pagamentos</button></p><p><button class="primary" id="adminCompanyModule" type="button">Convênios e empresas</button></p>';
+      $('roleContent').innerHTML='<section class="admin-dashboard" aria-labelledby="adminDashboardTitle"><div class="admin-hero"><div class="admin-hero-mark" aria-hidden="true">SC</div><div><span class="admin-eyebrow">CENTRAL DE GESTÃO</span><h2 id="adminDashboardTitle">Área administrativa</h2><p>Escolha uma área para continuar a operação do Sabor do Chef.</p></div></div><div class="admin-section-heading"><div><h3>Atalhos de administração</h3><p>As ferramentas estão organizadas por atividade.</p></div></div><div class="admin-shortcuts"><a class="admin-shortcut admin-shortcut-main" href="./painel-sabor-do-chef-com-delivery.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>Painel administrativo</strong><small>Pedidos, produtos, estoque e financeiro</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./equipe-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">♙</span><span class="admin-shortcut-copy"><strong>Funcionários e acessos</strong><small>Gerenciar perfis e permissões</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><a class="admin-shortcut" href="./qrs-salao.html"><span class="admin-shortcut-icon" aria-hidden="true">▦</span><span class="admin-shortcut-copy"><strong>QR Codes das mesas</strong><small>Gerar e imprimir os códigos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></a><button class="admin-shortcut" id="adminSalonOps" type="button"><span class="admin-shortcut-icon" aria-hidden="true">⌂</span><span class="admin-shortcut-copy"><strong>Salão e pagamentos</strong><small>Acompanhar mesas e recebimentos</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button><button class="admin-shortcut" id="adminCompanyModule" type="button"><span class="admin-shortcut-icon" aria-hidden="true">▤</span><span class="admin-shortcut-copy"><strong>Convênios e empresas</strong><small>Gerenciar contas e consumo</small></span><span class="admin-shortcut-arrow" aria-hidden="true">›</span></button></div></section>';
       $('adminSalonOps').addEventListener('click',()=>loadSalonOverview());
       $('adminCompanyModule').addEventListener('click',()=>loadCompanyModule('ADMIN'));
     }else if(role==='SALON'){
