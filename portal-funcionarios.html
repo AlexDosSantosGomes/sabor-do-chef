@@ -575,23 +575,23 @@ async function loadCashRegisterArea(role,userId,feedback=''){
    area.innerHTML='<div class="top"><h2>Caixa aberto</h2><span class="pill">EM ABERTO</span></div>'+
     '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
     '<p><strong>Valor inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
-    '<form id="cashRegisterCloseForm"><label for="cashRegisterCounted">Dinheiro contado no caixa (R$)</label>'+
+    '<form id="cashRegisterCloseForm"><label for="cashRegisterCounted">Total recebido (Dinheiro + Pix + Cartão) (R$)</label>'+
     '<input id="cashRegisterCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Ex.: diferença conferida com o gerente">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
-    '<p class="muted">Ao fechar, o sistema compara o dinheiro contado com o valor inicial mais as vendas em dinheiro recebidas por este login.</p>'+
+    '<p class="muted">Informe a soma que realmente recebeu em Dinheiro, Pix e Cartão. O sistema compara com o total dos pedidos pagos, sem depender da forma escolhida inicialmente. O dinheiro inicial e os recebimentos de empresas ficam separados.</p>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
    $('cashRegisterCloseForm').addEventListener('submit',async e=>{
     e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
      const cents=cashInputCents($('cashRegisterCounted').value);
      const {data,error}=await supabase.rpc('close_cash_register',{
-      p_session_id:session.id,p_counted_cash_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
+      p_session_id:session.id,p_counted_total_received_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
      });
      if(error)throw error;
-     const diff=Number(data.difference_cents||0);
+     const diff=Number(data.total_received_difference_cents||0);
      const outcome=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':'DIVERGÊNCIA DE '+cashMoney(Math.abs(diff))+(diff<0?' (FALTA)':' (SOBRA)');
-     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Dinheiro esperado: '+cashMoney(data.expected_cash_cents)+'. Dinheiro contado: '+cashMoney(data.counted_cash_cents)+'. Recebimentos de empresas separados das vendas: Dinheiro '+cashMoney(data.company_cash_received_cents)+', Pix '+cashMoney(data.company_pix_received_cents)+', Cartão '+cashMoney(data.company_card_received_cents)+'.');
+     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Total esperado dos pedidos pagos: '+cashMoney(data.expected_total_received_cents)+'. Total informado como recebido: '+cashMoney(data.counted_total_received_cents)+'. Recebimentos de empresas continuam separados: Dinheiro '+cashMoney(data.company_cash_received_cents)+', Pix '+cashMoney(data.company_pix_received_cents)+', Cartão '+cashMoney(data.company_card_received_cents)+'.');
     }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível fechar o caixa.';button.disabled=false;}
    });
   }else{

@@ -749,7 +749,7 @@ header>div{min-width:0}
     </div>
       <div class="cash-close-box" id="adminCashSessionBox">
         <h3>Meu caixa — este login</h3>
-        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o valor contado com o dinheiro inicial mais as vendas em espécie recebidas por este login.</p>
+        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o valor contado com o total dos pedidos pagos, independentemente da forma de pagamento informada inicialmente.</p>
         <div id="adminCashSessionControls"><p class="muted">Carregando seu caixa...</p></div>
         <div id="adminCashSessionMessage" class="message muted" aria-live="polite"></div>
       </div>
@@ -929,7 +929,7 @@ function renderAdminCashSession(session,feedback=''){
     target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
-      '<form id="adminCashCloseForm"><label for="adminCashCounted">Dinheiro contado no caixa (R$)</label>'+
+      '<form id="adminCashCloseForm"><label for="adminCashCounted">Total recebido (Dinheiro + Pix + Cartão) (R$)</label>'+
       '<input id="adminCashCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
@@ -937,13 +937,13 @@ function renderAdminCashSession(session,feedback=''){
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
       try{
         const {data,error}=await supabase.rpc('close_cash_register',{
-          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCounted').value),
+          p_session_id:session.id,p_counted_total_received_cents:cashInputCents($('adminCashCounted').value),
           p_closing_note:$('adminCashNote').value.trim()||null
         });
         if(error)throw error;
-        const diff=Number(data.difference_cents||0);
+        const diff=Number(data.total_received_difference_cents||0);
         const result=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
-        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Esperado: '+formatMoneyCents(data.expected_cash_cents)+' · Contado: '+formatMoneyCents(data.counted_cash_cents),data.close_status==='CONFERIDO'?'success':'error');
+        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Total esperado dos pedidos pagos: '+formatMoneyCents(data.expected_total_received_cents)+' · Total informado como recebido: '+formatMoneyCents(data.counted_total_received_cents),data.close_status==='CONFERIDO'?'success':'error');
         await loadAdminCashSession();await loadCashRegisterAudit();
       }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível fechar o caixa.','error');button.disabled=false;}
     });
@@ -984,10 +984,11 @@ async function loadCashRegisterAudit(){
     if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhuma abertura de caixa encontrada neste período.</p>';}
     else{
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
-        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro','Vendas em Pix','Vendas em cartão','Total vendido','Dinheiro esperado','Dinheiro contado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
+        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Total esperado dos pedidos pagos','Total recebido informado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
-          const diff=Number(row.difference_cents||0);
-          const diffText=row.closed_at?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'—';
+          const hasNewTotalCheck=row.total_received_difference_cents!=null;
+          const diff=Number(row.total_received_difference_cents||0);
+          const diffText=row.closed_at?(hasNewTotalCheck?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'Fechamento antigo'):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
           return '<tr>'+
@@ -999,13 +1000,13 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.pix_sales_cents==null?'—':formatMoneyCents(row.pix_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.card_sales_cents==null?'—':formatMoneyCents(row.card_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.total_sales_cents==null?'—':formatMoneyCents(row.total_sales_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_total_received_cents==null?'—':formatMoneyCents(row.expected_total_received_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_total_received_cents==null?'—':formatMoneyCents(row.counted_total_received_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
     }
-    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença é calculada pelo dinheiro inicial + vendas em espécie recebidas pelo login.','success');
+    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença compara o total recebido informado com o total dos pedidos pagos. *A divisão por forma de pagamento é apenas informativa e pode refletir a forma registrada no pedido.','success');
   }catch(error){
     showMessage('adminCashAuditMessage','Não foi possível consultar os caixas: '+(error.message||error),'error');
     $('adminCashAuditList').textContent='';
