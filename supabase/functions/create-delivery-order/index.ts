@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) {
       return jsonResponse({ error: "Sessão do funcionário inválida. Entre novamente." }, 401, origin);
     }
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
     if (!anonKey) {
       return jsonResponse({ error: "Configuração de autenticação do servidor indisponível." }, 500, origin);
     }
