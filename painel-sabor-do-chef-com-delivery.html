@@ -390,6 +390,94 @@ header>div{min-width:0}
     overflow-wrap:anywhere;
   }
 }
+
+/* Reorganização do ADM: navegação lateral única e áreas agrupadas */
+#appScreen{
+  display:grid!important;
+  grid-template-columns:238px minmax(0,1fr)!important;
+  gap:18px!important;
+  align-items:start!important;
+}
+#adminNavigation{
+  grid-column:1!important;
+  grid-row:1 / span 30!important;
+  position:sticky;
+  top:88px;
+  display:flex!important;
+  flex-direction:column;
+  align-items:stretch;
+  gap:5px!important;
+  padding:14px!important;
+  border:1px solid #e7e9ee;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 8px 26px #2026380a;
+}
+#adminNavigation .admin-nav-brand{
+  display:flex;align-items:center;gap:10px;
+  padding:5px 4px 16px;margin-bottom:8px;
+  border-bottom:1px solid #eceef2;color:#242832;
+}
+.admin-nav-mark{
+  display:grid;place-items:center;flex:0 0 40px;height:40px;
+  border-radius:12px;background:#b5121b;color:#fff;
+  font-size:13px;font-weight:900;letter-spacing:-.5px;
+}
+.admin-nav-brand strong{display:block;font-size:13px;line-height:1.2}
+.admin-nav-brand small{display:block;margin-top:4px;color:#9298a3;font-size:9px;font-weight:800;letter-spacing:1px}
+#adminNavigation .admin-nav-label{
+  padding:11px 9px 4px;color:#9a9faa;
+  font-size:9px;font-weight:850;letter-spacing:1.1px;
+}
+#adminNavigation button{
+  display:flex;align-items:center;justify-content:flex-start;
+  gap:11px;flex:0 0 auto;width:100%;min-height:43px;
+  padding:9px 11px;border:1px solid transparent;border-radius:10px;
+  background:transparent;color:#555c68;text-align:left;
+  font-size:12px;font-weight:750;
+  box-shadow:none;
+}
+#adminNavigation button:hover{background:#f7f7f9;color:#252a33}
+#adminNavigation button[aria-selected="true"]{
+  background:#fff0f1;color:#a90f19;border-color:#f5d6d8;
+  box-shadow:none;
+}
+#adminNavigation .admin-nav-icon{
+  display:grid;place-items:center;flex:0 0 25px;height:25px;
+  border-radius:8px;background:#f1f2f5;color:#656c78;
+  font-size:12px;font-weight:850;
+}
+#adminNavigation button[aria-selected="true"] .admin-nav-icon{background:#b5121b;color:#fff}
+#adminNavigation .admin-nav-foot{
+  margin-top:14px;padding:12px 8px 2px;border-top:1px solid #eceef2;
+  color:#a0a5ae;font-size:10px;font-weight:650;
+}
+#appScreen>.panel:not(#adminNavigation){
+  grid-column:2!important;min-width:0;width:100%;
+  margin:0!important;
+}
+#appScreen>.panel.admin-section-hidden{display:none!important}
+@media(max-width:760px){
+  #appScreen{display:flex!important;flex-direction:column;gap:10px!important}
+  #adminNavigation{
+    position:relative;top:auto;z-index:8;
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-row:auto!important;grid-column:auto!important;
+    gap:5px!important;padding:10px!important;
+  }
+  #adminNavigation .admin-nav-brand{grid-column:1/-1;padding-bottom:10px;margin-bottom:3px}
+  #adminNavigation .admin-nav-label{grid-column:1/-1;padding:8px 5px 2px}
+  #adminNavigation button{min-width:0;min-height:40px;padding:8px;font-size:11px}
+  #adminNavigation .admin-nav-icon{flex-basis:22px;height:22px}
+  #adminNavigation .admin-nav-foot{grid-column:1/-1;margin-top:6px;padding-top:8px}
+  #appScreen>.panel:not(#adminNavigation){width:100%;grid-column:auto!important}
+}
+@media(min-width:761px) and (max-width:980px){
+  #appScreen{grid-template-columns:205px minmax(0,1fr)!important;gap:12px!important}
+  #adminNavigation{padding:10px!important}
+  #adminNavigation button{font-size:11px;padding:8px}
+}
+
 </style>
 </head>
 
@@ -424,12 +512,18 @@ header>div{min-width:0}
 
 <main id="appScreen" class="hidden">
 
-  <nav id="adminNavigation" aria-label="Seções do painel administrativo">
-    <button type="button" data-admin-tab="orders" aria-selected="true">Pedidos</button>
-    <button type="button" data-admin-tab="products" aria-selected="false">Produtos</button>
-    <button type="button" data-admin-tab="accompaniments" aria-selected="false">Acompanhamentos</button>
-    <button type="button" data-admin-tab="finance" aria-selected="false">Financeiro</button>    <button type="button" data-admin-tab="printer" aria-selected="false">Central de impressão</button>
-    <button type="button" data-admin-tab="staff" aria-selected="false">Cadastrar funcionários</button>
+  <nav id="adminNavigation" aria-label="Menu principal do painel administrativo">
+    <div class="admin-nav-brand"><span class="admin-nav-mark">SC</span><span><strong>Sabor do Chef</strong><small>ADMINISTRAÇÃO</small></span></div>
+    <span class="admin-nav-label">OPERAÇÃO</span>
+    <button type="button" data-admin-tab="orders" aria-selected="true"><span class="admin-nav-icon">▤</span><span>Pedidos</span></button>
+    <button type="button" data-admin-tab="products" aria-selected="false"><span class="admin-nav-icon">□</span><span>Produtos e estoque</span></button>
+    <button type="button" data-admin-tab="accompaniments" aria-selected="false"><span class="admin-nav-icon">＋</span><span>Acompanhamentos</span></button>
+    <span class="admin-nav-label">GESTÃO</span>
+    <button type="button" data-admin-tab="finance" aria-selected="false"><span class="admin-nav-icon">R$</span><span>Financeiro e caixa</span></button>
+    <span class="admin-nav-label">SISTEMA</span>
+    <button type="button" data-admin-tab="printer" aria-selected="false"><span class="admin-nav-icon">▣</span><span>Impressão</span></button>
+    <button type="button" data-admin-tab="staff" aria-selected="false"><span class="admin-nav-icon">♙</span><span>Funcionários</span></button>
+    <div class="admin-nav-foot">Acesso administrativo</div>
   </nav>
 
   <section class="panel admin-section-hidden" data-admin-section="staff">
