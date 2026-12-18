@@ -355,10 +355,16 @@ function cartHasDrink(){
  });
 }
 function showDrinkCategory(){
- drinkPromptResolved=true;$('drinkModal').classList.add('hidden');
+ $('drinkModal').classList.add('hidden');
  const drinkCategory=categories.find(item=>salonCategoryKey(item.name)==='bebida');
  const drinkProducts=drinkCategory?products.filter(item=>item.category_id===drinkCategory.id&&Number(item.stock_quantity)>0):[];
- if(!drinkCategory||!drinkProducts.length){alert('No momento não há bebidas disponíveis para adicionar. Você pode continuar com o pedido.');return;}
+ if(!drinkCategory||!drinkProducts.length){
+  drinkPromptResolved=true;
+  alert('No momento não há bebidas disponíveis para adicionar. Você pode continuar com o pedido.');
+  return;
+ }
+ // Se escolheu procurar uma bebida, pergunta novamente caso volte sem adicionar nenhuma.
+ drinkPromptResolved=false;
  if(employeeMode){
   employeeCartScreenOpen=false;$('cartSection').classList.add('hidden');$('menuSection').classList.remove('hidden');renderCart();
  }else $('menuSection').classList.remove('hidden');
