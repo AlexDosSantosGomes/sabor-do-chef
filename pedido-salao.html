@@ -40,16 +40,56 @@ button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;pad
 
 
 <div id="accompModal" class="modal hidden"><div class="modal-card"><h2 id="accompTitle">Escolha os acompanhamentos</h2><p class="muted">Opcional · Escolha até 2 por quentinha, sem custo adicional.</p><div id="accompOptions" class="accomp-list"></div><div class="modal-actions"><button id="accompCancel" class="secondary" type="button">Cancelar</button><button id="accompConfirm" type="button">Adicionar ao pedido</button></div></div></div>
+<div id="drinkModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="drinkTitle"><div class="modal-card"><h2 id="drinkTitle">Vai querer algo para beber?</h2><p class="muted">Você pode escolher uma bebida antes de enviar o pedido.</p><div class="modal-actions"><button id="drinkNo" class="secondary" type="button">Não, continuar</button><button id="drinkYes" type="button">Sim, escolher bebida</button></div></div></div>
 <footer>Pedidos individuais · Pagamento no caixa após o consumo · Sabor do Chef</footer>
 <script type="module">
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+async function loadSupabaseLibrary(){
+ const sources=[
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
+  'https://esm.sh/@supabase/supabase-js@2',
+  'https://unpkg.com/@supabase/supabase-js@2/+esm'
+ ];
+ let lastError;
+ for(const source of sources){
+  let timeoutId;
+  try{
+   const timeout=new Promise((_,reject)=>{
+    timeoutId=setTimeout(()=>reject(new Error('Tempo limite ao carregar a biblioteca Supabase.')),8000);
+   });
+   const library=await Promise.race([import(source),timeout]);
+   if(typeof library.createClient==='function')return library;
+   throw new Error('A biblioteca não disponibilizou createClient.');
+  }catch(error){
+   lastError=error;
+   console.warn('Falha ao carregar biblioteca Supabase:',source,error);
+  }finally{
+   if(timeoutId)clearTimeout(timeoutId);
+  }
+ }
+ throw lastError||new Error('Não foi possível carregar a biblioteca do cardápio.');
+}
+let createClient;
+try{
+ ({createClient}=await loadSupabaseLibrary());
+}catch(error){
+ console.error('Falha ao iniciar o cardápio do salão:',error);
+ const message=document.getElementById('tableMessage');
+ if(message){
+  message.textContent='Não foi possível carregar o sistema. Verifique a conexão e tente novamente.';
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='Tentar novamente';retry.style.marginTop='12px';
+  retry.addEventListener('click',()=>location.reload());
+  message.insertAdjacentElement('afterend',retry);
+ }
+ throw error;
+}
 const db=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publishable_JnYedcVNm6Q2tao49qaYzQ_qxjelyqA');
 const $=id=>document.getElementById(id),token=new URLSearchParams(location.search).get('mesa');
 let cart=new Map(),products=[],categories=[],accompaniments=new Map(),pendingProduct=null,tableNumber=null,tableId=null,customerName='';
 let employeeMode=new URLSearchParams(location.search).get('funcionario')==='1';
 let employeePickupMode=employeeMode&&new URLSearchParams(location.search).get('modalidade')==='retirada';
 let employeeTableId=new URLSearchParams(location.search).get('mesa_id');
-let employeeCartScreenOpen=false;
+let employeeCartScreenOpen=false,drinkPromptResolved=false;
 function createRequestId(){
  const cryptoApi=globalThis.crypto;
  if(cryptoApi?.randomUUID)return cryptoApi.randomUUID();
@@ -73,14 +113,48 @@ async function initQrMode(){
  tableId=ctx.table_id;tableNumber=ctx.table_number;
  $('tableTitle').textContent='Mesa '+tableNumber;
  $('tableMessage').textContent='QR Code permanente · pedidos individuais e independentes.';
- try{await loadMenuData();}catch(e){$('tableMessage').textContent=e.message||'Não foi possível carregar o cardápio.';return;}
+ try{await loadMenuData();}catch(e){showMenuRetry(e,async()=>{await loadMenuData();setupIdentitySection();setupMenuControls();});return;}
+ setupIdentitySection();setupMenuControls();
+}
+function showMenuRetry(error,retryAction){
+ const message=$('tableMessage');
+ message.textContent='Não foi possível carregar o cardápio. '+(error?.message||'Verifique a conexão e tente novamente.');
+ let button=$('retryMenuLoad');
+ if(!button){
+  button=document.createElement('button');button.id='retryMenuLoad';button.type='button';button.textContent='Tentar novamente';button.style.marginTop='12px';
+  message.insertAdjacentElement('afterend',button);
+ }
+ button.disabled=false;
+ button.onclick=async()=>{
+  button.disabled=true;button.textContent='Carregando...';message.textContent='Tentando carregar o cardápio novamente...';
+  try{await retryAction();button.remove();message.textContent='Cardápio carregado. Você já pode continuar.';}
+  catch(nextError){message.textContent='Ainda não foi possível carregar. '+(nextError?.message||'Tente novamente.');button.disabled=false;button.textContent='Tentar novamente';}
+ };
+}
+function setupIdentitySection(){
  $('identitySection').classList.remove('hidden');
- $('identityContinue').addEventListener('click',()=>{
+ $('identityContinue').onclick=()=>{
   const name=$('customerName').value.trim();
-  if(name.length<2){alert('Informe seu nome para continuar.');return;}
+  if(name.length<2){alert(employeeMode?'Informe o nome do cliente.':'Informe seu nome para continuar.');return;}
+  if(employeePickupMode){
+   const phone=$('pickupPhone').value.replace(/\D/g,'');
+   if(phone.length>0&&(phone.length<10||phone.length>13)){alert('Se informar o telefone, inclua o DDD.');return;}
+  }
   customerName=name;$('identitySection').classList.add('hidden');$('menuSection').classList.remove('hidden');
- });
- $('cartDock').addEventListener('click',()=>$('cartSection').scrollIntoView({behavior:'smooth',block:'start'}));
+ };
+}
+function setupMenuControls(){
+ if(employeeMode){
+  $('employeeBackMenu').classList.remove('hidden');
+  $('employeeBackMenu').onclick=()=>{
+   employeeCartScreenOpen=false;$('cartSection').classList.add('hidden');$('menuSection').classList.remove('hidden');renderCart();
+  };
+  $('cartDock').onclick=()=>{
+   employeeCartScreenOpen=true;$('menuSection').classList.add('hidden');$('cartSection').classList.remove('hidden');renderCart();
+  };
+ }else{
+  $('cartDock').onclick=()=>$('cartSection').scrollIntoView({behavior:'smooth',block:'start'});
+ }
 }
 async function loadMenuData(){
  let productRows=[],categoryRows=[],accompanimentRows=[];
@@ -96,8 +170,17 @@ async function loadMenuData(){
    db.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
    db.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order')
   ]);
-  if(pr.error||cr.error||ar.error)throw (pr.error||cr.error||ar.error);
-  productRows=pr.data||[];categoryRows=cr.data||[];accompanimentRows=ar.data||[];
+  if(pr.error||cr.error)throw (pr.error||cr.error);
+  productRows=pr.data||[];categoryRows=cr.data||[];
+  if(ar.error)console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',ar.error.message);
+  else accompanimentRows=ar.data||[];
+  // Mesmo comportamento do cardápio público: se o filtro remoto vier vazio,
+  // confirmar os produtos ativos e aplicar o estoque localmente.
+  if(productRows.length===0){
+   const fallback=await db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).order('name');
+   if(!fallback.error&&Array.isArray(fallback.data))productRows=fallback.data.filter(item=>Number(item.stock_quantity)>0);
+   else if(fallback.error)console.warn('Consulta alternativa de produtos falhou:',fallback.error.message);
+  }
  }
  categories=categoryRows;products=productRows;
  accompaniments.clear();
@@ -123,24 +206,8 @@ async function initEmployeeMode(){
   $('tableTitle').textContent='Mesa '+tableNumber;
   $('tableMessage').textContent='Registro individual de pedido · funcionário';
  }
- try{await loadMenuData();}catch(e){$('tableMessage').textContent=e.message||'Não foi possível carregar o cardápio.';return;}
- $('identitySection').classList.remove('hidden');
- $('identityContinue').addEventListener('click',()=>{
-  const name=$('customerName').value.trim();
-  if(name.length<2){alert('Informe o nome do cliente.');return;}
-  if(employeePickupMode){
-   const phone=$('pickupPhone').value.replace(/\D/g,'');
-   if(phone.length>0&&(phone.length<10||phone.length>13)){alert('Se informar o telefone, inclua o DDD.');return;}
-  }
-  customerName=name;$('identitySection').classList.add('hidden');$('menuSection').classList.remove('hidden');
- });
- $('employeeBackMenu').classList.remove('hidden');
- $('employeeBackMenu').addEventListener('click',()=>{
-  employeeCartScreenOpen=false;$('cartSection').classList.add('hidden');$('menuSection').classList.remove('hidden');renderCart();
- });
- $('cartDock').addEventListener('click',()=>{
-  employeeCartScreenOpen=true;$('menuSection').classList.add('hidden');$('cartSection').classList.remove('hidden');renderCart();
- });
+ try{await loadMenuData();}catch(e){showMenuRetry(e,async()=>{await loadMenuData();setupIdentitySection();setupMenuControls();});return;}
+ setupIdentitySection();setupMenuControls();
 }
 async function init(){
  if(employeeMode){await initEmployeeMode();return;}
@@ -281,11 +348,35 @@ $('needsChange').addEventListener('change',()=>{
  if(!yes)$('changeFor').value='';
 });
 $('categoryFilter').addEventListener('change',renderProducts);
+function cartHasDrink(){
+ return [...cart.values()].some(({product})=>{
+  const category=categories.find(item=>item.id===product.category_id);
+  return salonCategoryKey(category?.name)==='bebida';
+ });
+}
+function showDrinkCategory(){
+ drinkPromptResolved=true;$('drinkModal').classList.add('hidden');
+ const drinkCategory=categories.find(item=>salonCategoryKey(item.name)==='bebida');
+ const drinkProducts=drinkCategory?products.filter(item=>item.category_id===drinkCategory.id&&Number(item.stock_quantity)>0):[];
+ if(!drinkCategory||!drinkProducts.length){alert('No momento não há bebidas disponíveis para adicionar. Você pode continuar com o pedido.');return;}
+ if(employeeMode){
+  employeeCartScreenOpen=false;$('cartSection').classList.add('hidden');$('menuSection').classList.remove('hidden');renderCart();
+ }else $('menuSection').classList.remove('hidden');
+ const section=document.getElementById('menu-category-'+drinkCategory.id);
+ if(section)section.scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('drinkYes').addEventListener('click',showDrinkCategory);
+$('drinkNo').addEventListener('click',()=>{
+ drinkPromptResolved=true;$('drinkModal').classList.add('hidden');submitOrder();
+});
 async function submitOrder(){
  const rows=[...cart.values()];if(!rows.length)return;
  if(customerName.trim().length<2){alert('Informe o nome do cliente.');return;}
  const payment=$('paymentMethod').value;
- if(!['CASH','PIX','CARD'].includes(payment)){alert('Selecione a forma de pagamento.');return;}
+ if(!['CASH','PIX','CARD'].includes(payment)){
+  alert('Antes de enviar o pedido, selecione uma forma de pagamento.');
+  $('paymentMethod').focus();return;
+ }
  const needsChange=payment==='CASH'&&$('needsChange').value==='SIM';
  let changeForCents=null;
  if(needsChange){
@@ -296,6 +387,9 @@ async function submitOrder(){
  }
  const total=rows.reduce((sum,x)=>sum+x.product.price_cents*x.units.length,0);
  if(needsChange&&changeForCents<=total){alert('O valor informado precisa ser maior que o total do pedido.');return;}
+ if(!employeePickupMode&&!drinkPromptResolved&&!cartHasDrink()){
+  $('drinkModal').classList.remove('hidden');return;
+ }
  $('sendOrder').disabled=true;$('sendOrder').textContent='Registrando pedido...';
  sessionStorage.setItem(requestStorageKey,requestId);
  const payload=rows.flatMap(x=>x.units.map(unit=>({product_id:x.product.id,quantity:1,notes:unit.notes||'',accompaniments_by_unit:[isQuentinha(x.product)?unit.sides:[]]})));
@@ -324,13 +418,13 @@ async function submitOrder(){
    : 'Seu pedido foi enviado ao restaurante e já está sendo recebido pela nossa equipe.\n\nAgradecemos pela preferência!\n\nApós consumir, dirija-se ao caixa para realizar o pagamento.';
  $('successMessage').style.whiteSpace='pre-line';
  $('success').classList.remove('hidden');$('cartSection').classList.add('hidden');$('cartDock').classList.add('hidden');$('menuSection').classList.add('hidden');$('identitySection').classList.add('hidden');
- cart.clear();employeeCartScreenOpen=false;$('notes').value='';$('paymentMethod').value='';$('needsChange').value='NAO';$('changeFor').value='';$('cashChangeBox').classList.add('hidden');$('changeValueBox').classList.add('hidden');
+ cart.clear();employeeCartScreenOpen=false;drinkPromptResolved=false;$('drinkModal').classList.add('hidden');$('notes').value='';$('paymentMethod').value='';$('needsChange').value='NAO';$('changeFor').value='';$('cashChangeBox').classList.add('hidden');$('changeValueBox').classList.add('hidden');
  sessionStorage.removeItem(requestStorageKey);
 
 }
 $('sendOrder').addEventListener('click',submitOrder);
 $('continue').addEventListener('click',()=>{
- $('success').classList.add('hidden');cart.clear();requestId=createRequestId();sessionStorage.setItem(requestStorageKey,requestId);
+ $('success').classList.add('hidden');cart.clear();drinkPromptResolved=false;requestId=createRequestId();sessionStorage.setItem(requestStorageKey,requestId);
  $('menuSection').classList.remove('hidden');renderCart();$('menuSection').scrollIntoView({behavior:'smooth'});
 });
 init();
