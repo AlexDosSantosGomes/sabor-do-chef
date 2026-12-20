@@ -125,7 +125,7 @@ begin
     'company_card_received_cents',v_company_card,'paid_order_count',v_count,
     'expected_total_received_cents',v_expected,'counted_total_received_cents',p_counted_total_received_cents,
     'total_received_difference_cents',v_difference,'close_status',v_status,
-    'closing_note',nullif(trim(coalesce(p_closing_note,''),''))
+    'closing_note',nullif(trim(coalesce(p_closing_note,'')), '')
   ));
 
   return jsonb_build_object(
