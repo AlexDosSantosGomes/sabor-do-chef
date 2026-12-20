@@ -88,7 +88,7 @@ public sealed class MainForm : Form
                 _status.Text = "Configuração inicial criada. Escolha a impressora e salve.";
                 return;
             }
-            var cfg = JsonSerializer.Deserialize<PrinterConfig>(File.ReadAllText(_configPath)) ?? new PrinterConfig();
+            var cfg = ReadConfigFile();
             if (!string.IsNullOrWhiteSpace(cfg.PrinterName) && _printers.Items.Contains(cfg.PrinterName)) _printers.SelectedItem = cfg.PrinterName;
             _token.Text = cfg.DeviceToken;
             _autoStart.Checked = cfg.AutoStartWithWindows;
@@ -97,11 +97,39 @@ public sealed class MainForm : Form
         catch (Exception ex) { _status.Text = "Não foi possível ler a configuração: " + ex.Message; }
     }
 
+    // Lê JSON UTF-8 e também arquivos UTF-16 antigos (inclusive sem BOM),
+    // que podem começar com bytes 0x00 quando interpretados como UTF-8.
+    private PrinterConfig ReadConfigFile()
+    {
+        var bytes = File.ReadAllBytes(_configPath);
+        string json;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            json = System.Text.Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            json = System.Text.Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        else if (bytes.Length >= 2 && bytes.Where((value, index) => index % 2 == 1 && value == 0).Count() > bytes.Length / 8)
+            json = System.Text.Encoding.Unicode.GetString(bytes);
+        else
+            json = System.Text.Encoding.UTF8.GetString(bytes);
+
+        if (string.IsNullOrWhiteSpace(json)) return new PrinterConfig();
+        try
+        {
+            return JsonSerializer.Deserialize<PrinterConfig>(json) ?? new PrinterConfig();
+        }
+        catch (JsonException)
+        {
+            // Preserve the original file (it may contain the device token) before
+            // falling back to defaults, so the user can recover it if needed.
+            var backup = _configPath + ".invalid-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            File.Copy(_configPath, backup, overwrite: false);
+            throw new InvalidDataException("O arquivo de configuração está danificado. Uma cópia de segurança foi criada em: " + backup);
+        }
+    }
+
     private PrinterConfig CurrentConfig()
     {
-        var cfg = File.Exists(_configPath)
-            ? JsonSerializer.Deserialize<PrinterConfig>(File.ReadAllText(_configPath)) ?? new PrinterConfig()
-            : new PrinterConfig();
+        var cfg = File.Exists(_configPath) ? ReadConfigFile() : new PrinterConfig();
         cfg.PrinterName = _printers.SelectedItem?.ToString() ?? "";
         cfg.DeviceToken = _token.Text.Trim();
         cfg.AutoStartWithWindows = _autoStart.Checked;
@@ -115,7 +143,7 @@ public sealed class MainForm : Form
         {
             var cfg = CurrentConfig();
             Directory.CreateDirectory(Path.GetDirectoryName(_configPath)!);
-            File.WriteAllText(_configPath, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(_configPath, JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             ConfigureWindowsStartup(cfg.AutoStartWithWindows);
             _status.Text = cfg.AutoStartWithWindows ? "Configuração salva. Inicialização e conexão automáticas ativadas." : "Configuração salva nesta pasta. Inicialização automática desativada.";
         }
