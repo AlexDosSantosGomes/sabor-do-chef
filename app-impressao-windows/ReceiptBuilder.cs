@@ -17,9 +17,39 @@ internal static class ReceiptBuilder
     private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
     private static string CleanItemNotes(string value) => Regex.Replace(value, @"Prato\s*\d+\s*:\s*", "", RegexOptions.IgnoreCase).Trim();
 
-    // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
-    // em bobinas de 80 mm para delivery, retirada e salão.
-    private static string LargerKitchenText(string text) => "\x1D\x21\x01" + text + "\x1D\x21\x00";
+    // Replica PrinterText.encodeKitchen do APK: fonte A ampliada, com observações
+    // por prato em maiúsculas e negrito, sem ampliar a largura da bobina.
+    private const string NoteStart = "\\u0001";
+    private const string NoteEnd = "\\u0002";
+    private static byte[] EncodeKitchen(string text)
+    {
+        using var output = new MemoryStream();
+        output.Write(new byte[] { 0x1D, 0x21, 0x01 });
+        var position = 0;
+        while (position < text.Length)
+        {
+            var noteStart = text.IndexOf(NoteStart, position, StringComparison.Ordinal);
+            if (noteStart < 0)
+            {
+                output.Write(Encode(text[position..]));
+                break;
+            }
+            output.Write(Encode(text[position..noteStart]));
+            var contentStart = noteStart + NoteStart.Length;
+            var noteEnd = text.IndexOf(NoteEnd, contentStart, StringComparison.Ordinal);
+            if (noteEnd < 0)
+            {
+                output.Write(Encode(text[noteStart..]));
+                break;
+            }
+            output.Write(new byte[] { 0x1B, 0x45, 0x01 });
+            output.Write(Encode(text[contentStart..noteEnd].ToUpper(new CultureInfo("pt-BR"))));
+            output.Write(new byte[] { 0x1B, 0x45, 0x00 });
+            position = noteEnd + NoteEnd.Length;
+        }
+        output.Write(new byte[] { 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00 });
+        return output.ToArray();
+    }
 
     private static string PaymentLabel(string value, string suffix = "")
     {
