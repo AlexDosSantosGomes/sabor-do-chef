@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     private readonly string _configPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SaborDoChef", "printer-config.json");
     private PrinterAgent? _agent;
     private Task? _agentTask;
+    private string? _configWarning;
 
     public MainForm()
     {
@@ -92,7 +93,7 @@ public sealed class MainForm : Form
             if (!string.IsNullOrWhiteSpace(cfg.PrinterName) && _printers.Items.Contains(cfg.PrinterName)) _printers.SelectedItem = cfg.PrinterName;
             _token.Text = cfg.DeviceToken;
             _autoStart.Checked = cfg.AutoStartWithWindows;
-            _status.Text = "Configuração carregada. Faça o teste USB antes de conectar.";
+            _status.Text = _configWarning ?? "Configuração carregada. Faça o teste USB antes de conectar.";
         }
         catch (Exception ex) { _status.Text = "Não foi possível ler a configuração: " + ex.Message; }
     }
@@ -121,9 +122,10 @@ public sealed class MainForm : Form
         {
             // Preserve the original file (it may contain the device token) before
             // falling back to defaults, so the user can recover it if needed.
-            var backup = _configPath + ".invalid-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var backup = _configPath + ".invalid-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
             File.Copy(_configPath, backup, overwrite: false);
-            throw new InvalidDataException("O arquivo de configuração está danificado. Uma cópia de segurança foi criada em: " + backup);
+            _configWarning = "A configuração antiga estava inválida. Uma cópia foi preservada em: " + backup + ". Se necessário, informe novamente o token.";
+            return new PrinterConfig();
         }
     }
 
