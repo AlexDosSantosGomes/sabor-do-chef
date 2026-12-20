@@ -17,9 +17,39 @@ internal static class ReceiptBuilder
     private static byte[] Encode(string text) => PrinterEncoding.GetBytes(text);
     private static string CleanItemNotes(string value) => Regex.Replace(value, @"Prato\s*\d+\s*:\s*", "", RegexOptions.IgnoreCase).Trim();
 
-    // Aumenta a altura das letras sem dobrar a largura, preservando a leitura
-    // em bobinas de 80 mm para delivery, retirada e salão.
-    private static string LargerKitchenText(string text) => "\x1D\x21\x01" + text + "\x1D\x21\x00";
+    // Replica PrinterText.encodeKitchen do APK: fonte A ampliada, com observações
+    // por prato em maiúsculas e negrito, sem ampliar a largura da bobina.
+    private const string NoteStart = "\u0001";
+    private const string NoteEnd = "\u0002";
+    private static byte[] EncodeKitchen(string text)
+    {
+        using var output = new MemoryStream();
+        output.Write(new byte[] { 0x1D, 0x21, 0x01 });
+        var position = 0;
+        while (position < text.Length)
+        {
+            var noteStart = text.IndexOf(NoteStart, position, StringComparison.Ordinal);
+            if (noteStart < 0)
+            {
+                output.Write(Encode(text[position..]));
+                break;
+            }
+            output.Write(Encode(text[position..noteStart]));
+            var contentStart = noteStart + NoteStart.Length;
+            var noteEnd = text.IndexOf(NoteEnd, contentStart, StringComparison.Ordinal);
+            if (noteEnd < 0)
+            {
+                output.Write(Encode(text[noteStart..]));
+                break;
+            }
+            output.Write(new byte[] { 0x1B, 0x45, 0x01 });
+            output.Write(Encode(text[contentStart..noteEnd].ToUpper(new CultureInfo("pt-BR"))));
+            output.Write(new byte[] { 0x1B, 0x45, 0x00 });
+            position = noteEnd + NoteEnd.Length;
+        }
+        output.Write(new byte[] { 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00 });
+        return output.ToArray();
+    }
 
     private static string PaymentLabel(string value, string suffix = "")
     {
@@ -63,18 +93,18 @@ internal static class ReceiptBuilder
             var orderType = S(order["order_type"]);
             if (orderType == "DELIVERY")
             {
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO CAIXA", "DELIVERY"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "VIA DO CAIXA", "DELIVERY")));
                 output.Write(Cut);
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY")));
             }
             else if (orderType == "PICKUP")
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP")));
             else
             {
                 output.Write(new byte[] { 0x1B, 0x61, 0x01, 0x1D, 0x21, 0x33 });
                 output.Write(Encode("MESA " + S(order["table_number"], "N/I") + "\n"));
                 output.Write(new byte[] { 0x1D, 0x21, 0x00 });
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO")));
             }
         }
         output.Write(Cut);
@@ -143,7 +173,8 @@ internal static class ReceiptBuilder
             foreach (var a in acc.OfType<JsonObject>().Where(x => S(x["order_item_id"]) == id))
                 b.AppendLine("  + " + S(a["accompaniment_name"]));
             var itemNotes = CleanItemNotes(S(item["notes"]));
-            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null") b.AppendLine("  Obs.: " + itemNotes);
+            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null")
+                b.AppendLine("  " + NoteStart + "(Obs.: " + itemNotes + ")" + NoteEnd);
         }
         if (kind == "PICKUP" && hasChange)
             b.AppendLine("--------------------------------").AppendLine($"Vai pagar com: {Money(changeFor)}").AppendLine($"Troco: {Money(changeFor-total)}");

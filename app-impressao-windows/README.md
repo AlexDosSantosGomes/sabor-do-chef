@@ -11,7 +11,7 @@ Aplicativo gráfico de teste para Windows 10/11 e impressora térmica USB instal
 6. Clique em **Imprimir teste USB** e confirme que saiu papel.
 7. Faça o pareamento no painel administrativo e cole o token do dispositivo. Depois de salvar, a central passa a iniciar com o Windows e conectar automaticamente.
 
-O arquivo de configuração criado ao lado do aplicativo é `printer-config.json`. Não abra esse arquivo pelo navegador; as configurações são feitas na própria janela do aplicativo. Não compartilhe esse arquivo porque ele pode conter o token do dispositivo.
+O arquivo de configuração é salvo em `%LOCALAPPDATA%\\SaborDoChef\\printer-config.json`. Não abra esse arquivo pelo navegador; as configurações são feitas na própria janela do aplicativo. Não compartilhe esse arquivo porque ele pode conter o token do dispositivo.
 
 ## Recursos
 - Interface gráfica com seleção das impressoras instaladas no Windows.
@@ -19,7 +19,7 @@ O arquivo de configuração criado ao lado do aplicativo é `printer-config.json
 - Teste de impressão USB sem conexão com a fila.
 - Inicialização automática com o Windows e conexão automática quando impressora e token já estiverem configurados.
 - Conexão à fila usando a Edge Function existente e Supabase Realtime.
-- Modelos iniciais para delivery (duas vias), retirada, salão, fechamento de comanda e fechamento diário.
+- Modelos para delivery (duas vias), retirada, salão, fechamento de comanda e fechamento diário.\n- Observações por prato no padrão do APK: texto em maiúsculas e negrito, com o rótulo `(Obs.: ...)`.\n- Fonte térmica ampliada na mesma escala ESC/POS do APK, sem ampliar a largura da bobina.
 - Confirmação pendente persistida localmente.
 
 ## Segurança e custos
