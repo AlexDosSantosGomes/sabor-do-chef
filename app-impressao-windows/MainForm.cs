@@ -64,7 +64,7 @@ public sealed class MainForm : Form
     private static void ConfigureWindowsStartup(bool enabled)
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true)
-            ?? Registry.CurrentUser.CreateSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true);
+            ?? Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
         if (enabled) key.SetValue("SaborDoChefCentral", "\"" + Application.ExecutablePath + "\"");
         else key.DeleteValue("SaborDoChefCentral", throwOnMissingValue: false);
     }
