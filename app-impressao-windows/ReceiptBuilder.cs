@@ -63,18 +63,18 @@ internal static class ReceiptBuilder
             var orderType = S(order["order_type"]);
             if (orderType == "DELIVERY")
             {
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO CAIXA", "DELIVERY"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "VIA DO CAIXA", "DELIVERY")));
                 output.Write(Cut);
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "VIA DO MOTOBOY", "DELIVERY")));
             }
             else if (orderType == "PICKUP")
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "COMANDA DE PEDIDO", "PICKUP")));
             else
             {
                 output.Write(new byte[] { 0x1B, 0x61, 0x01, 0x1D, 0x21, 0x33 });
                 output.Write(Encode("MESA " + S(order["table_number"], "N/I") + "\n"));
                 output.Write(new byte[] { 0x1D, 0x21, 0x00 });
-                output.Write(Encode(LargerKitchenText(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO"))));
+                output.Write(EncodeKitchen(OrderCopy(job, "PEDIDO DO SALÃO", "SALAO")));
             }
         }
         output.Write(Cut);
@@ -143,7 +143,8 @@ internal static class ReceiptBuilder
             foreach (var a in acc.OfType<JsonObject>().Where(x => S(x["order_item_id"]) == id))
                 b.AppendLine("  + " + S(a["accompaniment_name"]));
             var itemNotes = CleanItemNotes(S(item["notes"]));
-            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null") b.AppendLine("  Obs.: " + itemNotes);
+            if (!string.IsNullOrWhiteSpace(itemNotes) && itemNotes != "null")
+                b.AppendLine("  " + NoteStart + "(Obs.: " + itemNotes + ")" + NoteEnd);
         }
         if (kind == "PICKUP" && hasChange)
             b.AppendLine("--------------------------------").AppendLine($"Vai pagar com: {Money(changeFor)}").AppendLine($"Troco: {Money(changeFor-total)}");
