@@ -643,7 +643,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
      if(error)throw error;
      const diff=Number(data.total_received_difference_cents||0);
      const outcome=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':'DIVERGÊNCIA DE '+cashMoney(Math.abs(diff))+(diff<0?' (FALTA)':' (SOBRA)');
-     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Total esperado dos pedidos pagos: '+cashMoney(data.expected_total_received_cents)+'. Total informado como recebido: '+cashMoney(data.counted_total_received_cents)+'. Recebimentos de empresas continuam separados: Dinheiro '+cashMoney(data.company_cash_received_cents)+', Pix '+cashMoney(data.company_pix_received_cents)+', Cartão '+cashMoney(data.company_card_received_cents)+'.');
+     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Total esperado dos pedidos pagos: '+cashMoney(data.expected_total_received_cents)+'. Total informado como recebido: '+cashMoney(data.counted_total_received_cents)+'. Vendas do salão: '+cashMoney(data.salon_sales_cents)+'. Delivery: '+cashMoney(data.delivery_sales_cents)+'. Retiradas: '+cashMoney(data.pickup_sales_cents)+'. Recebimentos de empresas continuam separados: Dinheiro '+cashMoney(data.company_cash_received_cents)+', Pix '+cashMoney(data.company_pix_received_cents)+', Cartão '+cashMoney(data.company_card_received_cents)+'.');
     }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível fechar o caixa.';button.disabled=false;}
    });
   }else{
