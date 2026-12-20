@@ -19,8 +19,8 @@ internal static class ReceiptBuilder
 
     // Replica PrinterText.encodeKitchen do APK: fonte A ampliada, com observações
     // por prato em maiúsculas e negrito, sem ampliar a largura da bobina.
-    private const string NoteStart = "\\u0001";
-    private const string NoteEnd = "\\u0002";
+    private const string NoteStart = "\u0001";
+    private const string NoteEnd = "\u0002";
     private static byte[] EncodeKitchen(string text)
     {
         using var output = new MemoryStream();
