@@ -744,12 +744,12 @@ header>div{min-width:0}
       <button class="secondary" id="refreshFinanceBtn" type="button">Atualizar relatório</button>
     </div>
     <div class="toolbar" style="align-items:center;flex-wrap:wrap;margin-top:16px">
-      <label for="financeMonth" style="margin:0">Mês do relatório</label>
-      <input id="financeMonth" type="month" style="max-width:190px">
+      <label for="financeDate" style="margin:0">Data do financeiro</label>
+      <input id="financeDate" type="date" style="max-width:190px">
     </div>
       <div class="cash-close-box" id="adminCashSessionBox">
         <h3>Meu caixa — este login</h3>
-        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o valor contado com o total dos pedidos pagos, independentemente da forma de pagamento informada inicialmente.</p>
+        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o dinheiro contado com o saldo esperado em espécie, já descontadas as diárias pagas em dinheiro.</p>
         <div id="adminCashSessionControls"><p class="muted">Carregando seu caixa...</p></div>
         <div id="adminCashSessionMessage" class="message muted" aria-live="polite"></div>
       </div>
@@ -772,7 +772,7 @@ header>div{min-width:0}
           <label for="cashCloseDate" style="margin-top:0">Data do fechamento</label>
           <input id="cashCloseDate" type="date">
         </div>
-        <button class="primary" id="printCashCloseBtn" type="button">Imprimir resumo diário</button>
+        <button class="primary" id="generateDailyPdfBtn" type="button">Gerar PDF completo</button><button class="secondary" id="printCashCloseBtn" type="button">Imprimir na térmica</button>
       </div>
       <div id="cashCloseMessage" class="message muted" aria-live="polite">O fechamento será gerado somente quando o administrador solicitar.</div>
     </div>
@@ -785,7 +785,7 @@ header>div{min-width:0}
       <article class="finance-card"><span>Pedidos cancelados no mês</span><strong>—</strong></article>
       <article class="finance-card"><span>Pedidos em andamento no mês</span><strong>—</strong></article>
     </div>
-    <p class="muted" style="margin-top:14px">O faturamento considera somente pedidos com status Entregue. O período usa a data de criação do pedido, pois o banco ainda não possui um campo específico para a data da entrega.</p>
+    <p class="muted" style="margin-top:14px">A tela mostra somente a data selecionada. Escolha outro dia no calendário para consultar a abertura, o fechamento, as vendas e os pagamentos daquele dia.</p>
   </section>
 
 
@@ -929,21 +929,21 @@ function renderAdminCashSession(session,feedback=''){
     target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
-      '<form id="adminCashCloseForm"><label for="adminCashCounted">Total recebido (Dinheiro + Pix + Cartão) (R$)</label>'+
-      '<input id="adminCashCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro contado fisicamente no caixa (R$)</label>'+
+      '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
     $('adminCashCloseForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
       try{
-        const {data,error}=await supabase.rpc('close_cash_register',{
-          p_session_id:session.id,p_counted_total_received_cents:cashInputCents($('adminCashCounted').value),
+        const {data,error}=await supabase.rpc('close_cash_register_v2',{
+          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCountedCash').value),
           p_closing_note:$('adminCashNote').value.trim()||null
         });
         if(error)throw error;
-        const diff=Number(data.total_received_difference_cents||0);
-        const result=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
-        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Total esperado dos pedidos pagos: '+formatMoneyCents(data.expected_total_received_cents)+' · Total informado como recebido: '+formatMoneyCents(data.counted_total_received_cents),data.close_status==='CONFERIDO'?'success':'error');
+        const diff=Number(data.difference_cents||0);
+        const result=data.close_status==='CONFERIDO'?'SEM DIVERGÊNCIA':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
+        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Dinheiro esperado em espécie: '+formatMoneyCents(data.expected_cash_cents)+' · Dinheiro contado: '+formatMoneyCents(data.counted_cash_cents),data.close_status==='CONFERIDO'?'success':'error');
         await loadAdminCashSession();await loadCashRegisterAudit();
       }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível fechar o caixa.','error');button.disabled=false;}
     });
@@ -984,10 +984,10 @@ async function loadCashRegisterAudit(){
     if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhuma abertura de caixa encontrada neste período.</p>';}
     else{
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
-        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Total esperado dos pedidos pagos','Total recebido informado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
+        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Dinheiro esperado após diárias','Dinheiro contado','Diferença em espécie','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
-          const hasNewTotalCheck=row.total_received_difference_cents!=null;
-          const diff=Number(row.total_received_difference_cents||0);
+          const hasNewTotalCheck=row.difference_cents!=null||row.total_received_difference_cents!=null;
+          const diff=Number(row.difference_cents??row.total_received_difference_cents??0);
           const diffText=row.closed_at?(hasNewTotalCheck?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'Fechamento antigo'):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
@@ -1000,13 +1000,13 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.pix_sales_cents==null?'—':formatMoneyCents(row.pix_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.card_sales_cents==null?'—':formatMoneyCents(row.card_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.total_sales_cents==null?'—':formatMoneyCents(row.total_sales_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_total_received_cents==null?'—':formatMoneyCents(row.expected_total_received_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_total_received_cents==null?'—':formatMoneyCents(row.counted_total_received_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
     }
-    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença compara o total recebido informado com o total dos pedidos pagos. *A divisão por forma de pagamento é apenas informativa e pode refletir a forma registrada no pedido.','success');
+    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença compara o dinheiro contado com o saldo esperado em espécie, após os pagamentos de diárias. *A divisão por forma de pagamento é apenas informativa e pode refletir a forma registrada no pedido.','success');
   }catch(error){
     showMessage('adminCashAuditMessage','Não foi possível consultar os caixas: '+(error.message||error),'error');
     $('adminCashAuditList').textContent='';
@@ -2360,72 +2360,45 @@ async function loadDeletedOrderAudit(startIso, endIso) {
   return all;
 }
 async function loadFinancialReport() {
-  const monthValue = $('financeMonth').value;
-  if (!monthValue) { showMessage('financeMessage', 'Selecione um mês para consultar.', 'error'); return; }
-  showMessage('financeMessage', 'Atualizando relatório financeiro...');
-  $('refreshFinanceBtn').disabled = true;
-  try {
-    const [year, month] = monthValue.split('-').map(Number);
-    const monthStart = new Date(year, month - 1, 1), nextMonth = new Date(year, month, 1);
-    const startIso = monthStart.toISOString(), endIso = nextMonth.toISOString();
-    const todayKey = localDateKey(new Date());
-    const weekStart = new Date(); weekStart.setHours(0,0,0,0);
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay()+6)%7));
-    const weekEnd = new Date(weekStart); weekEnd.setDate(weekEnd.getDate()+7);
-
-    // Delivery/retirada contam pela entrega; salão conta quando o caixa registra o pagamento.
-    const [monthCreated, monthSalonPaid, weekCreated, weekSalonPaid, deletedAudit] = await Promise.all([
-      fetchFinanceRows('created_at', startIso, endIso),
-      fetchFinanceRows('paid_at', startIso, endIso),
-      fetchFinanceRows('created_at', weekStart.toISOString(), weekEnd.toISOString()),
-      fetchFinanceRows('paid_at', weekStart.toISOString(), weekEnd.toISOString()),
-      loadDeletedOrderAudit(startIso, endIso)
-    ]);
-    const isDeliverySale = o => ['DELIVERY','PICKUP'].includes(o.order_type) && o.status === 'ENTREGUE';
-    const isPaidSalon = o => o.order_type === 'SALAO' && o.payment_status === 'PAGO';
-    const monthSales = [
-      ...monthCreated.filter(isDeliverySale).map(o => ({...o,sale_date:o.created_at})),
-      ...monthSalonPaid.filter(isPaidSalon).map(o => ({...o,sale_date:o.paid_at}))
-    ];
-    const weekSales = [
-      ...weekCreated.filter(isDeliverySale),
-      ...weekSalonPaid.filter(isPaidSalon)
-    ];
-    const cancelled = monthCreated.filter(o => o.status === 'CANCELADO');
-    const inProgress = monthCreated.filter(o => {
-      if (o.status === 'CANCELADO') return false;
-      if (o.order_type === 'SALAO') return o.payment_status !== 'PAGO';
-      return o.status !== 'ENTREGUE';
-    });
-    const sum = orders => orders.reduce((n,o)=>n+Number(o.total_cents||0),0);
-    const weekRevenue = sum(weekSales);
-    const weekRangeLabel = weekStart.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) +
-      ' a ' + new Date(weekEnd.getTime()-1).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-    const monthRevenue = sum(monthSales);
-    const todayRevenue = sum(monthSales.filter(o=>localDateKey(new Date(o.sale_date))===todayKey));
-    const average = monthSales.length ? monthRevenue/monthSales.length : 0;
-    const deletedTotal = deletedAudit.reduce((n,x)=>n+Number(x.details?.total_cents||0),0);
-    const monthName = monthStart.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-    $('financeMetrics').innerHTML = [
-      ['Faturamento de hoje',formatMoneyCents(todayRevenue)],
-      ['Faturamento da semana ('+weekRangeLabel+')',formatMoneyCents(weekRevenue)],
-      ['Faturamento de '+monthName,formatMoneyCents(monthRevenue)],
-      ['Pedidos pagos/entregues no mês',String(monthSales.length)],
-      ['Ticket médio do mês',formatMoneyCents(average)],
-      ['Pedidos cancelados no mês',String(cancelled.length)],
-      ['Pedidos em andamento no mês',String(inProgress.length)],
-      ['Excluídos (fora do faturamento)',deletedAudit.length+' · '+formatMoneyCents(deletedTotal)]
-    ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
-    showMessage('financeMessage',(monthCreated.length+monthSalonPaid.length)+' registro(s) consultado(s). Salão contabilizado pela data do pagamento; excluídos fora do faturamento.','success');
-  } catch (error) {
-    showMessage('financeMessage','Não foi possível carregar o relatório: '+(error.message||error),'error');
-  } finally { $('refreshFinanceBtn').disabled = false; }
+ const dateValue=$('financeDate').value;
+ if(!dateValue){showMessage('financeMessage','Selecione uma data para consultar.','error');return;}
+ showMessage('financeMessage','Consultando o financeiro do dia selecionado...');
+ $('refreshFinanceBtn').disabled=true;
+ try{
+  const {data,error}=await supabase.rpc('get_daily_management_report',{p_report_date:dateValue});
+  if(error)throw error;
+  const sessions=data.cash_sessions||[];
+  const openCash=sessions.reduce((n,x)=>n+Number(x.opening_cash_cents||0),0);
+  const expectedCash=sessions.reduce((n,x)=>n+Number(x.expected_cash_cents||0),0);
+  const countedCash=sessions.reduce((n,x)=>n+Number(x.counted_cash_cents||0),0);
+  const differences=sessions.filter(x=>x.difference_cents!=null).reduce((n,x)=>n+Number(x.difference_cents||0),0);
+  const closed=sessions.filter(x=>x.closed_at).length;
+  $('financeMetrics').innerHTML=[
+   ['Ganho total do dia',formatMoneyCents(data.total_entries_cents)],
+   ['Entradas em espécie',formatMoneyCents(data.cash_entries_cents)],
+   ['Pix + cartão',formatMoneyCents(data.pix_card_entries_cents)],
+   ['Abertura de caixa',formatMoneyCents(openCash)],
+   ['Dinheiro esperado após diárias',formatMoneyCents(data.cash_balance_cents)],
+   ['Dinheiro contado',closed?formatMoneyCents(countedCash):'Aguardando fechamento'],
+   ['Pagamentos de funcionários',formatMoneyCents(data.staff_total_payments_cents)],
+   ['Saldo Pix em conta',formatMoneyCents(data.pix_balance_cents)],
+   ['Cartão a liquidar',formatMoneyCents(data.card_receivable_cents)],
+   ['Divergência em espécie',closed?(differences===0?'Sem divergência':(differences<0?'Falta ':'Sobra ')+formatMoneyCents(Math.abs(differences))):'Aguardando fechamento']
+  ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
+  showMessage('financeMessage',new Date(dateValue+'T12:00:00').toLocaleDateString('pt-BR')+' · '+sessions.length+' caixa(s), '+closed+' fechado(s).','success');
+ }catch(error){
+  showMessage('financeMessage','Não foi possível carregar o financeiro: '+(error.message||error),'error');
+ }finally{$('refreshFinanceBtn').disabled=false;}
 }
-
-const nowForFinance = new Date();
-$('financeMonth').value = nowForFinance.getFullYear() + '-' + String(nowForFinance.getMonth() + 1).padStart(2, '0');
-$('financeMonth').addEventListener('change', loadFinancialReport);
-$('refreshFinanceBtn').addEventListener('click', loadFinancialReport);
+const financeToday=new Date();
+const financeTodayKey=localDateKey(financeToday);
+$('financeDate').value=financeTodayKey;
+$('cashCloseDate').value=financeTodayKey;
+$('financeDate').addEventListener('change',()=>{
+ $('cashCloseDate').value=$('financeDate').value;
+ loadFinancialReport();
+});
+$('refreshFinanceBtn').addEventListener('click',loadFinancialReport);
 
 function cashCloseLocalDateRange(dateValue) {
   const parts = dateValue.split('-').map(Number);
@@ -2466,6 +2439,32 @@ function cashPaymentGroup(method) {
   if (value === 'PIX') return 'pix';
   return 'other';
 }
+
+function pdfEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function pdfMoney(cents){return formatMoneyCents(Number(cents||0));}
+async function generateDailyManagementPdf(){
+ const button=$('generateDailyPdfBtn');const dateValue=$('cashCloseDate').value;
+ const printWindow=window.open('','_blank');
+ if(!printWindow){showMessage('cashCloseMessage','Permita pop-ups para gerar o PDF.','error');return;}
+ button.disabled=true;showMessage('cashCloseMessage','Montando o relatório completo...');
+ try{
+  if(!dateValue)throw new Error('Selecione a data do relatório.');
+  const {data,error}=await supabase.rpc('get_daily_management_report',{p_report_date:dateValue});
+  if(error)throw error;
+  const products=data.products||[],ranking=data.ranking||[],stock=data.stock||[],payments=data.staff_payments||[],sessions=data.cash_sessions||[];
+  const rows=(items,cols,empty)=>items.length?items.map(item=>'<tr>'+cols.map(c=>'<td>'+c(item)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">'+empty+'</td></tr>';
+  const productRows=rows(products,[x=>pdfEscape(x.product_name),x=>pdfEscape(x.category_name),x=>String(x.quantity),x=>pdfMoney(x.sales_cents)],'Nenhum produto vendido nesta data.');
+  const rankRows=rows(ranking,[x=>pdfEscape(x.product_name),x=>String(x.quantity)],'Nenhum prato vendido nesta data.');
+  const stockRows=rows(stock,[x=>pdfEscape(x.product_name),x=>pdfEscape(x.category_name),x=>String(x.stock_quantity??0)],'Nenhum item de estoque cadastrado.');
+  const paymentRows=rows(payments,[x=>pdfEscape(x.staff_name)+' · '+pdfEscape(x.job_title),x=>x.payment_method==='CASH'?'Dinheiro':'Pix',x=>pdfMoney(x.amount_cents)],'Nenhum pagamento de diária registrado.');
+  const sessionRows=rows(sessions,[x=>pdfEscape(x.opened_by)+' ('+pdfEscape(x.role)+')',x=>pdfMoney(x.opening_cash_cents),x=>pdfMoney(x.expected_cash_cents),x=>pdfMoney(x.counted_cash_cents),x=>x.difference_cents==null?'Não fechado':(Number(x.difference_cents)===0?'Sem divergência':(Number(x.difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.difference_cents)))],'Nenhum caixa registrado.');
+  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório diário Sabor do Chef</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#20232a;margin:24px;font-size:12px}h1{font-size:22px;margin:0;color:#a90f19}h2{font-size:15px;margin:22px 0 9px;border-bottom:2px solid #b5121b;padding-bottom:5px}.muted{color:#667085}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0}.metric{border:1px solid #ddd;border-radius:8px;padding:10px}.metric span{display:block;color:#667085;font-size:10px}.metric strong{display:block;font-size:17px;margin-top:5px}table{width:100%;border-collapse:collapse;margin:8px 0 14px}th,td{text-align:left;padding:7px;border-bottom:1px solid #e5e7eb}th{background:#f3f4f6;font-size:10px;text-transform:uppercase}.total{font-weight:bold;background:#f8f8f8}.status{font-weight:bold}.footer{margin-top:24px;padding-top:10px;border-top:1px solid #ddd;color:#667085;font-size:10px}@media print{body{margin:12mm}.no-print{display:none!important}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}</style></head><body><header><h1>SABOR DO CHEF</h1><div class="muted">Relatório diário completo · '+new Date(dateValue+'T12:00:00').toLocaleDateString('pt-BR')+'</div></header><h2>1. Entradas do dia</h2><div class="summary"><div class="metric"><span>Vendas / recebimentos em espécie</span><strong>'+pdfMoney(data.cash_entries_cents)+'</strong></div><div class="metric"><span>Pix + cartão</span><strong>'+pdfMoney(data.pix_card_entries_cents)+'</strong></div><div class="metric"><span>GANHO TOTAL DO DIA</span><strong>'+pdfMoney(data.total_entries_cents)+'</strong></div></div><p class="muted">Pix: '+pdfMoney(data.pix_entries_cents)+' · Cartão: '+pdfMoney(data.card_entries_cents)+' (discriminados internamente para cálculo).</p><h2>2. Produtos vendidos</h2><table><thead><tr><th>Produto</th><th>Categoria</th><th>Quantidade</th><th>Valor dos itens</th></tr></thead><tbody>'+productRows+'</tbody></table><h2>3. Ranking de pratos mais vendidos</h2><table><thead><tr><th>Prato</th><th>Quantidade</th></tr></thead><tbody>'+rankRows+'</tbody></table><h2>4. Estoque atual — somente bebidas e sobremesas</h2><table><thead><tr><th>Produto</th><th>Categoria</th><th>Estoque disponível</th></tr></thead><tbody>'+stockRows+'</tbody></table><h2>5. Pagamentos de funcionários</h2><table><thead><tr><th>Funcionário / função</th><th>Método</th><th>Valor pago</th></tr></thead><tbody>'+paymentRows+'</tbody></table><p><strong>Total pago em dinheiro:</strong> '+pdfMoney(data.staff_cash_payments_cents)+' · <strong>Total pago por Pix:</strong> '+pdfMoney(data.staff_pix_payments_cents)+' · <strong>Total de diárias:</strong> '+pdfMoney(data.staff_total_payments_cents)+'</p><h2>6. Saldo após pagamentos</h2><div class="summary"><div class="metric"><span>Saldo esperado em espécie</span><strong>'+pdfMoney(data.cash_balance_cents)+'</strong></div><div class="metric"><span>Saldo Pix em conta</span><strong>'+pdfMoney(data.pix_balance_cents)+'</strong></div><div class="metric"><span>Cartão a liquidar</span><strong>'+pdfMoney(data.card_receivable_cents)+'</strong></div></div><h2>7. Conferência e divergências do caixa</h2><table><thead><tr><th>Responsável</th><th>Abertura</th><th>Dinheiro esperado</th><th>Dinheiro contado</th><th>Resultado</th></tr></thead><tbody>'+sessionRows+'</tbody></table><div class="footer">Relatório gerado pelo sistema Sabor do Chef. Pedidos cancelados e refeições fiadas não compõem os valores de recebimento. Estoque corresponde à posição atual no momento da geração.</div><div class="no-print"><button onclick="window.print()">Imprimir / Salvar como PDF</button></div><script>window.onload=()=>window.print();<\/script></body></html>';
+  printWindow.document.open();printWindow.document.write(html);printWindow.document.close();
+  showMessage('cashCloseMessage','Relatório completo preparado. Na janela aberta, escolha "Salvar como PDF".','success');
+ }catch(error){printWindow.close();showMessage('cashCloseMessage','Não foi possível gerar o PDF: '+(error.message||error),'error');}
+ finally{button.disabled=false;}
+}
+$('generateDailyPdfBtn').addEventListener('click',generateDailyManagementPdf);
 
 async function printDailyCashClose() {
   const button = $('printCashCloseBtn');
