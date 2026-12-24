@@ -744,8 +744,8 @@ header>div{min-width:0}
       <button class="secondary" id="refreshFinanceBtn" type="button">Atualizar relatório</button>
     </div>
     <div class="toolbar" style="align-items:center;flex-wrap:wrap;margin-top:16px">
-      <label for="financeMonth" style="margin:0">Mês do relatório</label>
-      <input id="financeMonth" type="month" style="max-width:190px">
+      <label for="financeDate" style="margin:0">Data do financeiro</label>
+      <input id="financeDate" type="date" style="max-width:190px">
     </div>
       <div class="cash-close-box" id="adminCashSessionBox">
         <h3>Meu caixa — este login</h3>
@@ -785,7 +785,7 @@ header>div{min-width:0}
       <article class="finance-card"><span>Pedidos cancelados no mês</span><strong>—</strong></article>
       <article class="finance-card"><span>Pedidos em andamento no mês</span><strong>—</strong></article>
     </div>
-    <p class="muted" style="margin-top:14px">O faturamento considera somente pedidos com status Entregue. O período usa a data de criação do pedido, pois o banco ainda não possui um campo específico para a data da entrega.</p>
+    <p class="muted" style="margin-top:14px">A tela mostra somente a data selecionada. Escolha outro dia no calendário para consultar a abertura, o fechamento, as vendas e os pagamentos daquele dia.</p>
   </section>
 
 
@@ -2360,72 +2360,45 @@ async function loadDeletedOrderAudit(startIso, endIso) {
   return all;
 }
 async function loadFinancialReport() {
-  const monthValue = $('financeMonth').value;
-  if (!monthValue) { showMessage('financeMessage', 'Selecione um mês para consultar.', 'error'); return; }
-  showMessage('financeMessage', 'Atualizando relatório financeiro...');
-  $('refreshFinanceBtn').disabled = true;
-  try {
-    const [year, month] = monthValue.split('-').map(Number);
-    const monthStart = new Date(year, month - 1, 1), nextMonth = new Date(year, month, 1);
-    const startIso = monthStart.toISOString(), endIso = nextMonth.toISOString();
-    const todayKey = localDateKey(new Date());
-    const weekStart = new Date(); weekStart.setHours(0,0,0,0);
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay()+6)%7));
-    const weekEnd = new Date(weekStart); weekEnd.setDate(weekEnd.getDate()+7);
-
-    // Delivery/retirada contam pela entrega; salão conta quando o caixa registra o pagamento.
-    const [monthCreated, monthSalonPaid, weekCreated, weekSalonPaid, deletedAudit] = await Promise.all([
-      fetchFinanceRows('created_at', startIso, endIso),
-      fetchFinanceRows('paid_at', startIso, endIso),
-      fetchFinanceRows('created_at', weekStart.toISOString(), weekEnd.toISOString()),
-      fetchFinanceRows('paid_at', weekStart.toISOString(), weekEnd.toISOString()),
-      loadDeletedOrderAudit(startIso, endIso)
-    ]);
-    const isDeliverySale = o => ['DELIVERY','PICKUP'].includes(o.order_type) && o.status === 'ENTREGUE';
-    const isPaidSalon = o => o.order_type === 'SALAO' && o.payment_status === 'PAGO';
-    const monthSales = [
-      ...monthCreated.filter(isDeliverySale).map(o => ({...o,sale_date:o.created_at})),
-      ...monthSalonPaid.filter(isPaidSalon).map(o => ({...o,sale_date:o.paid_at}))
-    ];
-    const weekSales = [
-      ...weekCreated.filter(isDeliverySale),
-      ...weekSalonPaid.filter(isPaidSalon)
-    ];
-    const cancelled = monthCreated.filter(o => o.status === 'CANCELADO');
-    const inProgress = monthCreated.filter(o => {
-      if (o.status === 'CANCELADO') return false;
-      if (o.order_type === 'SALAO') return o.payment_status !== 'PAGO';
-      return o.status !== 'ENTREGUE';
-    });
-    const sum = orders => orders.reduce((n,o)=>n+Number(o.total_cents||0),0);
-    const weekRevenue = sum(weekSales);
-    const weekRangeLabel = weekStart.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) +
-      ' a ' + new Date(weekEnd.getTime()-1).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-    const monthRevenue = sum(monthSales);
-    const todayRevenue = sum(monthSales.filter(o=>localDateKey(new Date(o.sale_date))===todayKey));
-    const average = monthSales.length ? monthRevenue/monthSales.length : 0;
-    const deletedTotal = deletedAudit.reduce((n,x)=>n+Number(x.details?.total_cents||0),0);
-    const monthName = monthStart.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-    $('financeMetrics').innerHTML = [
-      ['Faturamento de hoje',formatMoneyCents(todayRevenue)],
-      ['Faturamento da semana ('+weekRangeLabel+')',formatMoneyCents(weekRevenue)],
-      ['Faturamento de '+monthName,formatMoneyCents(monthRevenue)],
-      ['Pedidos pagos/entregues no mês',String(monthSales.length)],
-      ['Ticket médio do mês',formatMoneyCents(average)],
-      ['Pedidos cancelados no mês',String(cancelled.length)],
-      ['Pedidos em andamento no mês',String(inProgress.length)],
-      ['Excluídos (fora do faturamento)',deletedAudit.length+' · '+formatMoneyCents(deletedTotal)]
-    ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
-    showMessage('financeMessage',(monthCreated.length+monthSalonPaid.length)+' registro(s) consultado(s). Salão contabilizado pela data do pagamento; excluídos fora do faturamento.','success');
-  } catch (error) {
-    showMessage('financeMessage','Não foi possível carregar o relatório: '+(error.message||error),'error');
-  } finally { $('refreshFinanceBtn').disabled = false; }
+ const dateValue=$('financeDate').value;
+ if(!dateValue){showMessage('financeMessage','Selecione uma data para consultar.','error');return;}
+ showMessage('financeMessage','Consultando o financeiro do dia selecionado...');
+ $('refreshFinanceBtn').disabled=true;
+ try{
+  const {data,error}=await supabase.rpc('get_daily_management_report',{p_report_date:dateValue});
+  if(error)throw error;
+  const sessions=data.cash_sessions||[];
+  const openCash=sessions.reduce((n,x)=>n+Number(x.opening_cash_cents||0),0);
+  const expectedCash=sessions.reduce((n,x)=>n+Number(x.expected_cash_cents||0),0);
+  const countedCash=sessions.reduce((n,x)=>n+Number(x.counted_cash_cents||0),0);
+  const differences=sessions.filter(x=>x.difference_cents!=null).reduce((n,x)=>n+Number(x.difference_cents||0),0);
+  const closed=sessions.filter(x=>x.closed_at).length;
+  $('financeMetrics').innerHTML=[
+   ['Ganho total do dia',formatMoneyCents(data.total_entries_cents)],
+   ['Entradas em espécie',formatMoneyCents(data.cash_entries_cents)],
+   ['Pix + cartão',formatMoneyCents(data.pix_card_entries_cents)],
+   ['Abertura de caixa',formatMoneyCents(openCash)],
+   ['Dinheiro esperado após diárias',formatMoneyCents(data.cash_balance_cents)],
+   ['Dinheiro contado',closed?formatMoneyCents(countedCash):'Aguardando fechamento'],
+   ['Pagamentos de funcionários',formatMoneyCents(data.staff_total_payments_cents)],
+   ['Saldo Pix em conta',formatMoneyCents(data.pix_balance_cents)],
+   ['Cartão a liquidar',formatMoneyCents(data.card_receivable_cents)],
+   ['Divergência em espécie',closed?(differences===0?'Sem divergência':(differences<0?'Falta ':'Sobra ')+formatMoneyCents(Math.abs(differences))):'Aguardando fechamento']
+  ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
+  showMessage('financeMessage',new Date(dateValue+'T12:00:00').toLocaleDateString('pt-BR')+' · '+sessions.length+' caixa(s), '+closed+' fechado(s).','success');
+ }catch(error){
+  showMessage('financeMessage','Não foi possível carregar o financeiro: '+(error.message||error),'error');
+ }finally{$('refreshFinanceBtn').disabled=false;}
 }
-
-const nowForFinance = new Date();
-$('financeMonth').value = nowForFinance.getFullYear() + '-' + String(nowForFinance.getMonth() + 1).padStart(2, '0');
-$('financeMonth').addEventListener('change', loadFinancialReport);
-$('refreshFinanceBtn').addEventListener('click', loadFinancialReport);
+const financeToday=new Date();
+const financeTodayKey=localDateKey(financeToday);
+$('financeDate').value=financeTodayKey;
+$('cashCloseDate').value=financeTodayKey;
+$('financeDate').addEventListener('change',()=>{
+ $('cashCloseDate').value=$('financeDate').value;
+ loadFinancialReport();
+});
+$('refreshFinanceBtn').addEventListener('click',loadFinancialReport);
 
 function cashCloseLocalDateRange(dateValue) {
   const parts = dateValue.split('-').map(Number);
