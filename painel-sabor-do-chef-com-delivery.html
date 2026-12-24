@@ -749,7 +749,7 @@ header>div{min-width:0}
     </div>
       <div class="cash-close-box" id="adminCashSessionBox">
         <h3>Meu caixa — este login</h3>
-        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o valor contado com o total dos pedidos pagos, independentemente da forma de pagamento informada inicialmente.</p>
+        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o dinheiro contado com o saldo esperado em espécie, já descontadas as diárias pagas em dinheiro.</p>
         <div id="adminCashSessionControls"><p class="muted">Carregando seu caixa...</p></div>
         <div id="adminCashSessionMessage" class="message muted" aria-live="polite"></div>
       </div>
@@ -984,7 +984,7 @@ async function loadCashRegisterAudit(){
     if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhuma abertura de caixa encontrada neste período.</p>';}
     else{
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
-        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Total esperado dos pedidos pagos','Total recebido informado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
+        ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Dinheiro esperado após diárias','Dinheiro contado','Diferença em espécie','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
           const hasNewTotalCheck=row.difference_cents!=null||row.total_received_difference_cents!=null;
           const diff=Number(row.difference_cents??row.total_received_difference_cents??0);
@@ -1000,8 +1000,8 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.pix_sales_cents==null?'—':formatMoneyCents(row.pix_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.card_sales_cents==null?'—':formatMoneyCents(row.card_sales_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.total_sales_cents==null?'—':formatMoneyCents(row.total_sales_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_total_received_cents==null?'—':formatMoneyCents(row.expected_total_received_cents))+'</td>'+
-            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_total_received_cents==null?'—':formatMoneyCents(row.counted_total_received_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.expected_cash_cents==null?'—':formatMoneyCents(row.expected_cash_cents))+'</td>'+
+            '<td style="padding:9px;border-bottom:1px solid #eee">'+(row.counted_cash_cents==null?'—':formatMoneyCents(row.counted_cash_cents))+'</td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee"><strong>'+diffText+'</strong></td>'+
             '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
