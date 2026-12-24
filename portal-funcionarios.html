@@ -675,7 +675,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
      if(error)throw error;
      const diff=Number(data.difference_cents||0);
      const outcome=data.close_status==='CONFERIDO'?'SEM DIVERGÊNCIA':(diff<0?'FALTA ':'SOBRA ')+cashMoney(Math.abs(diff));
-     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Dinheiro esperado: '+cashMoney(data.expected_cash_cents)+'. Dinheiro contado: '+cashMoney(data.counted_cash_cents)+'.');
+     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Dinheiro esperado após pagamentos: '+cashMoney(data.expected_cash_cents)+'. Dinheiro conferido após pagamentos: '+cashMoney(data.counted_cash_cents)+'.');
     }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível fechar o caixa.';button.disabled=false;}
    });
   }else{
