@@ -216,6 +216,10 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 .salon-home-refresh{width:100%;margin-top:10px;background:#f1f2f5;color:#343944}
 @media(max-width:420px){.salon-home-grid{gap:8px}.salon-home-tile{height:124px;padding:10px 8px}.salon-home-tile strong{font-size:12px}.salon-home-secondary{padding:11px 12px}}
 </style>
+
+<style>
+.salon-cash-payment-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eceef2;font-size:13px}.salon-cash-payment-row span{color:#68707d}@media(max-width:520px){.salon-cash-payment-row{grid-template-columns:1fr auto}.salon-cash-payment-row span{grid-column:1/-1;grid-row:2}}
+</style>
 </head>
 <body>
 <header><div><h1>Sabor do Chef</h1><small>Portal de funcionários</small></div><button id="logoutBtn" class="secondary hidden" type="button">Sair</button></header>
@@ -610,11 +614,7 @@ function bindCashRegisterBack(role){
 }
 async function loadCashRegisterArea(role,userId,feedback=''){
  const area=$('cashRegisterArea');
- if(role==='DELIVERY'){
-  area.classList.add('hidden');
-  area.innerHTML='';
-  return;
- }
+ if(role==='DELIVERY'){area.classList.add('hidden');area.innerHTML='';return;}
  area.innerHTML='<p class="muted">Consultando seu caixa...</p>';
  try{
   const {data:session,error}=await supabase.from('cash_register_sessions')
@@ -622,28 +622,59 @@ async function loadCashRegisterArea(role,userId,feedback=''){
    .eq('user_id',userId).is('closed_at',null).maybeSingle();
   if(error)throw error;
   if(session){
+   const [{data:staff,error:staffError},{data:payments,error:paymentsError}]=await Promise.all([
+    supabase.rpc('list_payroll_staff'),
+    supabase.rpc('get_cash_session_staff_payments',{p_session_id:session.id})
+   ]);
+   if(staffError)throw staffError;if(paymentsError)throw paymentsError;
+   const activeStaff=(staff||[]).filter(x=>x.is_active);
+   const paymentRows=(payments||[]).map(p=>'<div class="salon-cash-payment-row"><strong>'+safe(p.staff_name)+'</strong><span>'+safe(p.job_title)+' · '+(p.payment_method==='CASH'?'Dinheiro':'Pix')+'</span><strong>'+cashMoney(p.amount_cents)+'</strong></div>').join('');
+   const cashTotal=(payments||[]).filter(p=>p.payment_method==='CASH').reduce((n,p)=>n+Number(p.amount_cents||0),0);
+   const pixTotal=(payments||[]).filter(p=>p.payment_method==='PIX').reduce((n,p)=>n+Number(p.amount_cents||0),0);
    area.innerHTML='<div class="top"><h2>Caixa aberto</h2><span class="pill">EM ABERTO</span></div>'+
     '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
-    '<p><strong>Valor inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
-    '<form id="cashRegisterCloseForm"><label for="cashRegisterCounted">Total recebido (Dinheiro + Pix + Cartão) (R$)</label>'+
-    '<input id="cashRegisterCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
-    '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Ex.: diferença conferida com o gerente">'+
+    '<p><strong>Dinheiro inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
+    '<section class="cash-close-box"><h3>Pagamentos de diárias dos funcionários</h3>'+
+    '<p class="muted">Selecione um funcionário cadastrado pelo ADM e informe o valor pago e a forma utilizada.</p>'+
+    (activeStaff.length?'<form id="staffDailyPaymentForm"><label for="staffDailyPaymentStaff">Funcionário</label><select id="staffDailyPaymentStaff" required><option value="">Selecione</option>'+activeStaff.map(s=>'<option value="'+s.id+'">'+safe(s.full_name)+' · '+safe(s.job_title)+'</option>').join('')+'</select>'+
+    '<label for="staffDailyPaymentAmount">Valor pago (R$)</label><input id="staffDailyPaymentAmount" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
+    '<label for="staffDailyPaymentMethod">Método de pagamento</label><select id="staffDailyPaymentMethod"><option value="CASH">Dinheiro</option><option value="PIX">Pix</option></select>'+
+    '<button class="primary" type="submit">Registrar diária</button></form>':'<p class="muted">Nenhum funcionário ativo cadastrado. Peça ao ADM para cadastrar a equipe.</p>')+
+    '<div class="message muted" id="staffDailyPaymentFeedback"></div>'+
+    '<h3>Pagamentos registrados neste caixa</h3>'+
+    (paymentRows||'<p class="muted">Nenhuma diária registrada ainda.</p>')+
+    '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>'+
+    '<form id="cashRegisterCloseForm"><h3>Conferência final do dinheiro</h3><label for="cashRegisterCountedCash">Quanto ficou contado fisicamente em dinheiro? (R$)</label>'+
+    '<input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
+    '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
-    '<p class="muted">Informe a soma que realmente recebeu em Dinheiro, Pix e Cartão. O sistema compara com o total dos pedidos pagos, sem depender da forma escolhida inicialmente. O dinheiro inicial e os recebimentos de empresas ficam separados.</p>'+
+    '<p class="muted">O sistema calcula as vendas por forma de pagamento, desconta as diárias e compara o dinheiro contado com o saldo esperado em espécie. O PDF completo fica disponível para o ADM.</p>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
    area.insertAdjacentHTML('afterbegin','<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromCash">← VOLTAR</button></div>');
    bindCashRegisterBack(role);
+   if($('staffDailyPaymentForm'))$('staffDailyPaymentForm').addEventListener('submit',async e=>{
+    e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
+    try{
+     const {error}=await supabase.rpc('record_staff_daily_payment',{
+      p_session_id:session.id,p_staff_id:$('staffDailyPaymentStaff').value,
+      p_amount_cents:cashInputCents($('staffDailyPaymentAmount').value),
+      p_payment_method:$('staffDailyPaymentMethod').value
+     });
+     if(error)throw error;
+     await loadCashRegisterArea(role,userId,'Pagamento de diária registrado com sucesso.');
+    }catch(err){$('staffDailyPaymentFeedback').textContent=err.message||'Não foi possível registrar o pagamento.';button.disabled=false;}
+   });
    $('cashRegisterCloseForm').addEventListener('submit',async e=>{
     e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
-     const cents=cashInputCents($('cashRegisterCounted').value);
-     const {data,error}=await supabase.rpc('close_cash_register',{
-      p_session_id:session.id,p_counted_total_received_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
+     const cents=cashInputCents($('cashRegisterCountedCash').value);
+     const {data,error}=await supabase.rpc('close_cash_register_v2',{
+      p_session_id:session.id,p_counted_cash_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
      });
      if(error)throw error;
-     const diff=Number(data.total_received_difference_cents||0);
-     const outcome=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':'DIVERGÊNCIA DE '+cashMoney(Math.abs(diff))+(diff<0?' (FALTA)':' (SOBRA)');
-     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Total esperado dos pedidos pagos: '+cashMoney(data.expected_total_received_cents)+'. Total informado como recebido: '+cashMoney(data.counted_total_received_cents)+'. Vendas do salão: '+cashMoney(data.salon_sales_cents)+'. Delivery: '+cashMoney(data.delivery_sales_cents)+'. Retiradas: '+cashMoney(data.pickup_sales_cents)+'. Recebimentos de empresas continuam separados: Dinheiro '+cashMoney(data.company_cash_received_cents)+', Pix '+cashMoney(data.company_pix_received_cents)+', Cartão '+cashMoney(data.company_card_received_cents)+'.');
+     const diff=Number(data.difference_cents||0);
+     const outcome=data.close_status==='CONFERIDO'?'SEM DIVERGÊNCIA':(diff<0?'FALTA ':'SOBRA ')+cashMoney(Math.abs(diff));
+     await loadCashRegisterArea(role,userId,'Fechamento registrado: '+outcome+'. Dinheiro esperado: '+cashMoney(data.expected_cash_cents)+'. Dinheiro contado: '+cashMoney(data.counted_cash_cents)+'.');
     }catch(err){$('cashRegisterFeedback').textContent=err.message||'Não foi possível fechar o caixa.';button.disabled=false;}
    });
   }else{
