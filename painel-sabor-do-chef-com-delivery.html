@@ -2521,7 +2521,8 @@ async function generateDailyManagementPdf(){
     const ai=preferredOrder.indexOf(a[0]),bi=preferredOrder.indexOf(b[0]);
     return (ai<0?99:ai)-(bi<0?99:bi)||a[0].localeCompare(b[0],'pt-BR');
   }).map(([title,items])=>'<h3 class="sales-category">'+pdfEscape(title)+'</h3>'+listItems(items,'Nenhum item vendido nesta categoria.')).join('');
-  const rankList=ranking.length?'<ol class="sales-list ranking-list">'+ranking.map(x=>'<li>'+pdfEscape(x.product_name)+' <strong>— '+Number(x.quantity||0)+' vendidos</strong></li>').join('')+'</ol>':'<p class="muted">Nenhum prato vendido nesta data.</p>';
+  const dishRanking=ranking.filter(x=>categoryKey(x.product_name)!=='embalagem');
+  const rankList=dishRanking.length?'<ol class="sales-list ranking-list">'+dishRanking.map(x=>'<li>'+pdfEscape(x.product_name)+' <strong>— '+Number(x.quantity||0)+' vendidos</strong></li>').join('')+'</ol>':'<p class="muted">Nenhum prato vendido nesta data.</p>';
   const stockBeverages=stock.filter(isBeverage),stockDesserts=stock.filter(isDessert);
   const beverageStockRows=rows(stockBeverages,[x=>pdfEscape(x.product_name),x=>String(x.stock_quantity??0)],'Nenhuma bebida cadastrada no estoque.');
   const dessertStockRows=rows(stockDesserts,[x=>pdfEscape(x.product_name),x=>String(x.stock_quantity??0)],'Nenhuma sobremesa cadastrada no estoque.');
