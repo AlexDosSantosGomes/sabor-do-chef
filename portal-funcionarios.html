@@ -644,8 +644,9 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<h3>Pagamentos registrados neste caixa</h3>'+
     (paymentRows||'<p class="muted">Nenhuma diária registrada ainda.</p>')+
     '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>' : '')+
-    '<form id="cashRegisterCloseForm"><h3>Conferência final do dinheiro</h3><label for="cashRegisterCountedCash">Quanto ficou contado fisicamente em dinheiro? (R$)</label>'+
-    '<input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
+    '<form id="cashRegisterCloseForm"><h3>Conferência final do dinheiro</h3><label for="cashRegisterCountedCash">Total em dinheiro contado antes de pagar as diárias (R$)</label>'+
+    '<input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 687,00">'+
+    '<p class="muted">Informe todo o dinheiro físico antes dos pagamentos. O sistema descontará automaticamente as diárias pagas em dinheiro e fará a conferência pelo saldo após os pagamentos.</p>'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">O sistema calcula as vendas por forma de pagamento, desconta as diárias e compara o dinheiro contado com o saldo esperado em espécie. O PDF completo fica disponível para o ADM.</p>'+
