@@ -634,7 +634,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
    area.innerHTML='<div class="top"><h2>Caixa aberto</h2><span class="pill">EM ABERTO</span></div>'+
     '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
     '<p><strong>Dinheiro inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
-    '<section class="cash-close-box"><h3>Pagamentos de diárias dos funcionários</h3>'+
+    (role==='SALON' ? '<section class="cash-close-box"><h3>Pagamentos de diárias dos funcionários</h3>'+
     '<p class="muted">Selecione um funcionário cadastrado pelo ADM e informe o valor pago e a forma utilizada.</p>'+
     (activeStaff.length?'<form id="staffDailyPaymentForm"><label for="staffDailyPaymentStaff">Funcionário</label><select id="staffDailyPaymentStaff" required><option value="">Selecione</option>'+activeStaff.map(s=>'<option value="'+s.id+'">'+safe(s.full_name)+' · '+safe(s.job_title)+'</option>').join('')+'</select>'+
     '<label for="staffDailyPaymentAmount">Valor pago (R$)</label><input id="staffDailyPaymentAmount" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
@@ -643,7 +643,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<div class="message muted" id="staffDailyPaymentFeedback"></div>'+
     '<h3>Pagamentos registrados neste caixa</h3>'+
     (paymentRows||'<p class="muted">Nenhuma diária registrada ainda.</p>')+
-    '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>'+
+    '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>' : '')+
     '<form id="cashRegisterCloseForm"><h3>Conferência final do dinheiro</h3><label for="cashRegisterCountedCash">Quanto ficou contado fisicamente em dinheiro? (R$)</label>'+
     '<input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
