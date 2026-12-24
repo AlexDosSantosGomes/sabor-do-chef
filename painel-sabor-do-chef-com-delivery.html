@@ -755,11 +755,10 @@ header>div{min-width:0}
       </div>
       <div class="cash-close-box" id="adminCashAuditBox">
         <h3>Conferência de caixa por funcionário</h3>
-        <p class="muted">Consulte quem abriu e fechou cada caixa, os valores informados e qualquer diferença encontrada.</p>
+        <p class="muted">A conferência acompanha a mesma data selecionada no calendário do financeiro acima.</p>
         <div class="cash-close-actions">
-          <div><label for="cashAuditStart" style="margin-top:0">De</label><input id="cashAuditStart" type="date"></div>
-          <div><label for="cashAuditEnd" style="margin-top:0">Até</label><input id="cashAuditEnd" type="date"></div>
-          <button class="secondary" id="refreshCashAuditBtn" type="button">Consultar</button>
+          <div style="display:none"><input id="cashAuditStart" type="date"><input id="cashAuditEnd" type="date"></div>
+          <button class="secondary" id="refreshCashAuditBtn" type="button">Atualizar conferência do dia</button>
         </div>
         <div id="adminCashAuditMessage" class="message muted" aria-live="polite"></div>
         <div id="adminCashAuditList" style="overflow-x:auto"><p class="muted">Selecione o período para consultar.</p></div>
@@ -1013,8 +1012,8 @@ async function loadCashRegisterAudit(){
   }finally{$('refreshCashAuditBtn').disabled=false;}
 }
 function initializeCashAuditDates(){
-  const end=new Date(),start=new Date(end);start.setDate(start.getDate()-30);
-  $('cashAuditStart').value=localDateKey(start);$('cashAuditEnd').value=localDateKey(end);
+  const selected=$('financeDate').value||localDateKey(new Date());
+  $('cashAuditStart').value=selected;$('cashAuditEnd').value=selected;
   $('refreshCashAuditBtn').addEventListener('click',loadCashRegisterAudit);
 }
 
@@ -2396,7 +2395,10 @@ $('financeDate').value=financeTodayKey;
 $('cashCloseDate').value=financeTodayKey;
 $('financeDate').addEventListener('change',()=>{
  $('cashCloseDate').value=$('financeDate').value;
+ $('cashAuditStart').value=$('financeDate').value;
+ $('cashAuditEnd').value=$('financeDate').value;
  loadFinancialReport();
+ loadCashRegisterAudit();
 });
 $('refreshFinanceBtn').addEventListener('click',loadFinancialReport);
 
