@@ -2508,7 +2508,7 @@ async function generateDailyManagementPdf(){
   if(error)throw error;
   const products=data.products||[],ranking=data.ranking||[],stock=data.stock||[],payments=data.staff_payments||[],sessions=data.cash_sessions||[];
   const rows=(items,cols,empty)=>items.length?items.map(item=>'<tr>'+cols.map(c=>'<td>'+c(item)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">'+empty+'</td></tr>';
-  const categoryKey=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+  const categoryKey=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const isBeverage=x=>categoryKey(x.category_name).includes('bebida');
   const isDessert=x=>categoryKey(x.category_name).includes('sobremesa');
   const dishes=products.filter(x=>!isBeverage(x)&&!isDessert(x));
