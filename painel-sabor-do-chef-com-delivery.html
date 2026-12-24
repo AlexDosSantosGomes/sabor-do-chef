@@ -986,8 +986,8 @@ async function loadCashRegisterAudit(){
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
         ['Funcionário / login','Abertura','Dinheiro inicial','Fechamento','Vendas em dinheiro*','Vendas em Pix*','Vendas em cartão*','Total vendido','Total esperado dos pedidos pagos','Total recebido informado','Diferença','Situação / observação'].map(x=>'<th style="text-align:left;padding:9px;border-bottom:1px solid #ddd">'+x+'</th>').join('')+
         '</tr></thead><tbody>'+rows.map(row=>{
-          const hasNewTotalCheck=row.total_received_difference_cents!=null;
-          const diff=Number(row.total_received_difference_cents||0);
+          const hasNewTotalCheck=row.difference_cents!=null||row.total_received_difference_cents!=null;
+          const diff=Number(row.difference_cents??row.total_received_difference_cents??0);
           const diffText=row.closed_at?(hasNewTotalCheck?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'Fechamento antigo'):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
@@ -1006,7 +1006,7 @@ async function loadCashRegisterAudit(){
             '<td style="padding:9px;border-bottom:1px solid #eee;color:'+statusColor+';font-weight:850">'+status+(row.closing_note?'<br><span class="muted">'+escapeHTML(row.closing_note)+'</span>':'')+'</td></tr>';
         }).join('')+'</tbody></table>';
     }
-    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença compara o total recebido informado com o total dos pedidos pagos. *A divisão por forma de pagamento é apenas informativa e pode refletir a forma registrada no pedido.','success');
+    showMessage('adminCashAuditMessage',rows.length+' caixa(s) encontrado(s). A diferença compara o dinheiro contado com o saldo esperado em espécie, após os pagamentos de diárias. *A divisão por forma de pagamento é apenas informativa e pode refletir a forma registrada no pedido.','success');
   }catch(error){
     showMessage('adminCashAuditMessage','Não foi possível consultar os caixas: '+(error.message||error),'error');
     $('adminCashAuditList').textContent='';
