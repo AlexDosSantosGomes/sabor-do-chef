@@ -929,21 +929,21 @@ function renderAdminCashSession(session,feedback=''){
     target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
-      '<form id="adminCashCloseForm"><label for="adminCashCounted">Total recebido (Dinheiro + Pix + Cartão) (R$)</label>'+
-      '<input id="adminCashCounted" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro contado fisicamente no caixa (R$)</label>'+
+      '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
     $('adminCashCloseForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
       try{
-        const {data,error}=await supabase.rpc('close_cash_register',{
-          p_session_id:session.id,p_counted_total_received_cents:cashInputCents($('adminCashCounted').value),
+        const {data,error}=await supabase.rpc('close_cash_register_v2',{
+          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCountedCash').value),
           p_closing_note:$('adminCashNote').value.trim()||null
         });
         if(error)throw error;
-        const diff=Number(data.total_received_difference_cents||0);
-        const result=data.close_status==='CONFERIDO'?'CAIXA CONFERIDO':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
-        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Total esperado dos pedidos pagos: '+formatMoneyCents(data.expected_total_received_cents)+' · Total informado como recebido: '+formatMoneyCents(data.counted_total_received_cents),data.close_status==='CONFERIDO'?'success':'error');
+        const diff=Number(data.difference_cents||0);
+        const result=data.close_status==='CONFERIDO'?'SEM DIVERGÊNCIA':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff));
+        showMessage('adminCashSessionMessage','Fechamento registrado: '+result+'. Dinheiro esperado em espécie: '+formatMoneyCents(data.expected_cash_cents)+' · Dinheiro contado: '+formatMoneyCents(data.counted_cash_cents),data.close_status==='CONFERIDO'?'success':'error');
         await loadAdminCashSession();await loadCashRegisterAudit();
       }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível fechar o caixa.','error');button.disabled=false;}
     });
