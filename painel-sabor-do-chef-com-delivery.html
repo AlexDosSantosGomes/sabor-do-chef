@@ -934,15 +934,23 @@ function renderAdminCashSession(session,feedback=''){
     target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
-      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro contado fisicamente no caixa (R$)</label>'+
+      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro recebido (R$)</label>'+
       '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
+      '<label for="adminCashCountedPix">Pix recebido (R$)</label><input id="adminCashCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+      '<label for="adminCashCountedCard">Cartão recebido (R$)</label><input id="adminCashCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
     $('adminCashCloseForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
       try{
+        const cash=cashInputCents($('adminCashCountedCash').value);
+        const pix=cashInputCents($('adminCashCountedPix').value);
+        const card=cashInputCents($('adminCashCountedCard').value);
+        if([cash,pix,card].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores de Dinheiro, Pix e Cartão.');
+        const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+formatMoneyCents(cash)+'\\nPix: '+formatMoneyCents(pix)+'\\nCartão: '+formatMoneyCents(card)+'\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+        if(!confirmed){button.disabled=false;return;}
         const {data,error}=await supabase.rpc('close_cash_register_v2',{
-          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCountedCash').value),
+          p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
           p_closing_note:$('adminCashNote').value.trim()||null
         });
         if(error)throw error;
