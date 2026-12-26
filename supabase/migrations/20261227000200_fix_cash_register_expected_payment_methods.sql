@@ -142,9 +142,7 @@ begin
  end if;
  select * into v_session from public.cash_register_sessions where id=p_session_id;
  if not found then raise exception 'Abertura de caixa não encontrada.'; end if;
- if p_counted_cash_cents < coalesce(v_session.opening_cash_cents,0) then
-   raise exception 'O dinheiro contado não pode ser menor que o valor inicial do caixa.';
- end if;
+ -- A contagem pode ficar abaixo do fundo inicial por compras/saídas; a diferença deve ser registrada, não bloqueada.
 
  -- A rotina original continua sendo a fonte do cálculo do dinheiro esperado após diárias.
  v_result:=public.close_cash_register_v2(p_session_id,p_counted_cash_cents,p_closing_note);
