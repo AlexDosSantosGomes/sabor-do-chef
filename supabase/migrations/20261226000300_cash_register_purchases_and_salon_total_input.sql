@@ -117,7 +117,7 @@ begin
   'difference_cents',v_difference,
   'methods_total_difference_cents',v_methods_difference,
   'close_status',v_close_status);
-end; $;
+end; $$;
 
 revoke all on function public.close_cash_register_with_purchases(uuid,bigint,bigint,bigint,text,bigint,bigint) from public,anon;
 grant execute on function public.close_cash_register_with_purchases(uuid,bigint,bigint,bigint,text,bigint,bigint) to authenticated;
