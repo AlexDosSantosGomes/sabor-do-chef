@@ -77,12 +77,12 @@ begin
 
  -- A compra paga com o dinheiro do caixa reduz o saldo físico esperado.
  v_expected_cash:=coalesce(v_session.expected_cash_cents,0)-p_cashbox_purchases_cents;
- v_difference:=p_counted_cash_cents-v_expected_cash;
+ v_difference:=coalesce(v_session.counted_cash_cents,0)-v_expected_cash;
 
  -- Recompõe a compra ao dinheiro contado para comparar as formas de pagamento
  -- com o valor bruto das vendas, sem classificar a compra como venda.
  v_counted_cash_sales:=p_counted_cash_cents-coalesce(v_session.opening_cash_cents,0)
-   +p_cashbox_purchases_cents+v_staff_cash_payments;
+   +p_cashbox_purchases_cents;
  v_counted_methods_total:=v_counted_cash_sales+p_counted_pix_cents+p_counted_card_cents;
  v_methods_expected:=coalesce(v_session.cash_sales_cents,0)
    +coalesce(v_session.pix_sales_cents,0)+coalesce(v_session.card_sales_cents,0);
