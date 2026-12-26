@@ -936,7 +936,7 @@ function renderAdminCashSession(session,feedback=''){
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
       '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro físico contado antes de pagar as diárias (R$)</label>'+
       '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
-      '<p class="muted">Informe o dinheiro que está fisicamente no caixa, incluindo o valor inicial e antes de descontar as diárias. Pix e Cartão são os valores recebidos nas vendas.</p>'+
+      '<p class="muted">Informe o dinheiro físico que restou no caixa após pagar as diárias e as compras pagas com dinheiro do caixa, incluindo a abertura. Pix e Cartão são os valores recebidos nas vendas.</p>'+
       '<label for="adminCashCountedPix">Pix recebido (R$)</label><input id="adminCashCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
       '<label for="adminCashCountedCard">Cartão recebido (R$)</label><input id="adminCashCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
       '<label for="adminCashDayPurchases">Compras do Dia (R$)</label><input id="adminCashDayPurchases" type="text" inputmode="decimal" placeholder="Ex.: 180,00">'+
