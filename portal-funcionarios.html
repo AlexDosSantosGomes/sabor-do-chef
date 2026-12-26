@@ -363,7 +363,7 @@ function renderSalonOrderEditor(data){
   const products=salonMenuCache?.products||[];
   const rows=salonEditItems.map((i,index)=>'<div class="salon-order-history" data-edit-row="'+index+'"><strong>'+safe(i.product_name)+'</strong><div class="actions"><label style="flex:1">Quantidade<input type="number" min="1" max="20" value="'+i.quantity+'" data-edit-qty="'+index+'"></label><button type="button" class="danger" data-edit-remove="'+index+'">Remover item</button></div><label>Observação do item<input value="'+safe(i.notes)+'" maxlength="200" data-edit-notes="'+index+'"></label><div class="muted">Acompanhamentos atuais serão mantidos nas unidades existentes.</div></div>').join('');
   const options=products.filter(p=>p.active&&p.available).map(p=>'<option value="'+p.id+'">'+safe(p.name)+'</option>').join('');
-  $('roleContent').insertAdjacentHTML('beforeend','<div class="payment-confirm-overlay" id="salonEditOverlay"><div class="payment-confirm-card"><h2>Editar pedido #'+safe(data.order.order_number)+'</h2><label>Nome do cliente<input id="editSalonCustomer" maxlength="100" value="'+safe(data.order.customer_name||'')+'"></label><label>Observação geral<textarea id="editSalonNotes" maxlength="300" rows="2">'+safe(data.order.customer_notes||'')+'</textarea></label><h3>Itens do pedido</h3><div id="editSalonItems">'+(rows||'<p class="muted">Nenhum item. Adicione um produto.</p>')+'</div><label>Adicionar produto<select id="editSalonAddProduct"><option value="">Selecione um produto ativo</option>'+options+'</select></label><button type="button" class="secondary" id="editSalonAddBtn">Adicionar produto</button><p class="muted">Os acompanhamentos já registrados serão preservados. Novos itens entram sem acompanhamento, que poderá ser escolhido em um novo pedido.</p><div class="payment-confirm-actions"><button type="button" class="secondary" id="cancelSalonEdit">Cancelar</button><button type="button" class="primary" id="saveSalonEdit">Salvar alterações</button></div></div></div>');
+  $('roleContent').insertAdjacentHTML('beforeend','<div class="payment-confirm-overlay" id="salonEditOverlay"><div class="payment-confirm-card"><h2>Editar pedido #'+safe(data.order.order_number)+'</h2><label>Nome do cliente<input id="editSalonCustomer" maxlength="100" value="'+safe(data.order.customer_name||'')+'"></label><label>Observação geral<textarea id="editSalonNotes" maxlength="300" rows="2">'+safe(data.order.customer_notes||'')+'</textarea></label><h3>Itens do pedido</h3><div id="editSalonItems">'+(rows||'<p class="muted">Nenhum item. Adicione um produto.</p>')+'</div><label>Valor do consumo (R$)<input id="editSalonManualTotal" type="text" inputmode="decimal" value="'+(Number(data.order.total_cents||0)/100).toFixed(2).replace('.',',')+'" placeholder="Ex.: 45,00"></label><p class="muted">Ajuste o total final do consumo. O valor será salvo junto com a edição do pedido.</p><label>Adicionar produto<select id="editSalonAddProduct"><option value="">Selecione um produto ativo</option>'+options+'</select></label><button type="button" class="secondary" id="editSalonAddBtn">Adicionar produto</button><p class="muted">Os acompanhamentos já registrados serão preservados. Novos itens entram sem acompanhamento, que poderá ser escolhido em um novo pedido.</p><div class="payment-confirm-actions"><button type="button" class="secondary" id="cancelSalonEdit">Cancelar</button><button type="button" class="primary" id="saveSalonEdit">Salvar alterações</button></div></div></div>');
   const overlay=$('salonEditOverlay');
   $('cancelSalonEdit').addEventListener('click',()=>overlay.remove());
   $('editSalonItems').querySelectorAll('[data-edit-qty]').forEach(el=>el.addEventListener('change',()=>{const i=Number(el.dataset.editQty);salonEditItems[i].quantity=Math.max(1,Math.min(20,Number(el.value)||1));el.value=salonEditItems[i].quantity;salonEditItems[i].accompaniments_by_unit=(salonEditItems[i].accompaniments_by_unit||[]).slice(0,salonEditItems[i].quantity);while(salonEditItems[i].accompaniments_by_unit.length<salonEditItems[i].quantity)salonEditItems[i].accompaniments_by_unit.push([]);}));
@@ -649,6 +649,9 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<label for="cashRegisterCountedPix">Pix recebido (R$)</label><input id="cashRegisterCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
     '<label for="cashRegisterCountedCard">Cartão recebido (R$)</label><input id="cashRegisterCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 120,00">'+
     '<p class="muted">Informe o dinheiro físico do caixa incluindo a abertura e antes de descontar as diárias. O sistema desconta as diárias em dinheiro para mostrar o saldo esperado após pagamentos. Pix e Cartão devem refletir os recebimentos das vendas.</p>'+
+    '<label for="cashRegisterDayPurchases">Compras do Dia (R$)</label><input id="cashRegisterDayPurchases" type="text" inputmode="decimal" placeholder="Ex.: 180,00">'+
+    '<label for="cashRegisterCashboxPurchases">Compras com dinheiro do caixa (R$)</label><input id="cashRegisterCashboxPurchases" type="text" inputmode="decimal" placeholder="Ex.: 75,00">'+
+    '<p class="muted">Esses dois valores serão registrados somente para aparecer no PDF. Não serão descontados do saldo nem alterarão a conferência do caixa.</p>'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">Antes de concluir, você confirmará que conferiu os valores informados. Se cancelar, o caixa continuará aberto.</p>'+
@@ -673,12 +676,15 @@ async function loadCashRegisterArea(role,userId,feedback=''){
      const cash=cashInputCents($('cashRegisterCountedCash').value);
      const pix=cashInputCents($('cashRegisterCountedPix').value);
      const card=cashInputCents($('cashRegisterCountedCard').value);
-     if([cash,pix,card].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores de Dinheiro, Pix e Cartão.');
-     const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+     const dayPurchases=cashInputCents($('cashRegisterDayPurchases').value);
+     const cashboxPurchases=cashInputCents($('cashRegisterCashboxPurchases').value);
+     if([cash,pix,card,dayPurchases,cashboxPurchases].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores do fechamento e das compras.');
+     const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\nCompras do Dia: '+cashMoney(dayPurchases)+'\\nCompras com dinheiro do caixa: '+cashMoney(cashboxPurchases)+'\\n\\nOs valores de compras serão apenas registrados no PDF e não alteram o saldo calculado.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
      if(!confirmed){button.disabled=false;return;}
-     const {data,error}=await supabase.rpc('close_cash_register_v2',{
+     const {data,error}=await supabase.rpc('close_cash_register_with_purchases',{
       p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
-      p_closing_note:$('cashRegisterNote').value.trim()||null
+      p_closing_note:$('cashRegisterNote').value.trim()||null,
+      p_day_purchases_cents:dayPurchases,p_cashbox_purchases_cents:cashboxPurchases
      });
      if(error)throw error;
      const diff=Number(data.difference_cents||0);
