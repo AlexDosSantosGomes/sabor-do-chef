@@ -1,6 +1,6 @@
--- Campos informativos de compras no fechamento e exposição no PDF diário.
+-- Registra compras no fechamento e expõe os valores no PDF diário.
+-- Compras com dinheiro do caixa reduzem o dinheiro esperado; compras do dia são informativas.
 -- Também inclui o total atual do pedido na carga de edição do salão.
--- Compras não participam dos cálculos de saldo, diferença ou vendas.
 begin;
 
 alter table public.cash_register_sessions
