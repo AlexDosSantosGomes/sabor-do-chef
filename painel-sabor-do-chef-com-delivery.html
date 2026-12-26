@@ -811,7 +811,7 @@ header>div{min-width:0}
       <div class="checkline"><input id="editDeliveryNeedsChange" type="checkbox"><label for="editDeliveryNeedsChange">Precisa de troco</label></div>
       <div id="editDeliveryChangeWrap" class="hidden"><label for="editDeliveryChange">Cliente paga com (R$)</label><input id="editDeliveryChange" type="number" min="0.01" step="0.01"></div>
     </div>
-    <div id="editDeliveryTotal" class="order-total">Total estimado: R$ 0,00</div>
+    <label for="editDeliveryManualTotal">Total manual (R$) · opcional</label><input id="editDeliveryManualTotal" type="text" inputmode="decimal" placeholder="Vazio = calcular pelos produtos"><p class="muted">Use somente para corrigir o total de um pedido ainda não aprovado.</p><div id="editDeliveryTotal" class="order-total">Total estimado: R$ 0,00</div>
     <div id="editDeliveryMessage" class="message" aria-live="polite"></div>
     <div class="edit-modal-actions"><button type="button" class="secondary" id="cancelEditDelivery">Cancelar</button><button type="button" class="primary" id="saveEditDelivery">Salvar alterações</button></div>
   </section>
@@ -934,15 +934,24 @@ function renderAdminCashSession(session,feedback=''){
     target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
-      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro contado fisicamente no caixa (R$)</label>'+
+      '<form id="adminCashCloseForm"><label for="adminCashCountedCash">Dinheiro físico contado antes de pagar as diárias (R$)</label>'+
       '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 650,00">'+
+      '<p class="muted">Informe o dinheiro que está fisicamente no caixa, incluindo o valor inicial e antes de descontar as diárias. Pix e Cartão são os valores recebidos nas vendas.</p>'+
+      '<label for="adminCashCountedPix">Pix recebido (R$)</label><input id="adminCashCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+      '<label for="adminCashCountedCard">Cartão recebido (R$)</label><input id="adminCashCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
       '<label for="adminCashNote">Observação (opcional)</label><input id="adminCashNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
       '<button class="primary" type="submit">Fechar meu caixa</button></form>';
     $('adminCashCloseForm').addEventListener('submit',async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
       try{
+        const cash=cashInputCents($('adminCashCountedCash').value);
+        const pix=cashInputCents($('adminCashCountedPix').value);
+        const card=cashInputCents($('adminCashCountedCard').value);
+        if([cash,pix,card].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores de Dinheiro, Pix e Cartão.');
+        const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+formatMoneyCents(cash)+'\\nPix: '+formatMoneyCents(pix)+'\\nCartão: '+formatMoneyCents(card)+'\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+        if(!confirmed){button.disabled=false;return;}
         const {data,error}=await supabase.rpc('close_cash_register_v2',{
-          p_session_id:session.id,p_counted_cash_cents:cashInputCents($('adminCashCountedCash').value),
+          p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
           p_closing_note:$('adminCashNote').value.trim()||null
         });
         if(error)throw error;
@@ -1695,6 +1704,7 @@ async function openEditDeliveryOrder(orderId){
   $('editDeliveryAddress').value=order.delivery_address||'';
   $('editDeliveryAddressWrap').classList.toggle('hidden',order.order_type==='PICKUP');
   $('editDeliveryNotes').value=order.customer_notes||'';
+  $('editDeliveryManualTotal').value='';
   $('editDeliveryPayment').value=order.payment_method||'CASH';
   $('editDeliveryNeedsChange').checked=!!order.needs_change;
   $('editDeliveryChange').value=order.needs_change?(Number(order.change_for_cents)/100).toFixed(2):'';
@@ -1758,7 +1768,8 @@ $('saveEditDelivery').addEventListener('click',async()=>{
       p_needs_change:needsChange,
       p_change_for_cents:changeCents,
       p_customer_notes:$('editDeliveryNotes').value.trim(),
-      p_items:items
+      p_items:items,
+      p_manual_total_cents:$('editDeliveryManualTotal').value.trim()?cashInputCents($('editDeliveryManualTotal').value):null
     });
     if(error)throw error;
     closeEditDeliveryModal();
