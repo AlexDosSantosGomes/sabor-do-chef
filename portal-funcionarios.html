@@ -644,12 +644,14 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<h3>Pagamentos registrados neste caixa</h3>'+
     (paymentRows||'<p class="muted">Nenhuma diária registrada ainda.</p>')+
     '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>' : '')+
-    '<form id="cashRegisterCloseForm"><h3>Conferência final do dinheiro</h3><label for="cashRegisterCountedCash">Total em dinheiro contado antes de pagar as diárias (R$)</label>'+
-    '<input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 687,00">'+
-    '<p class="muted">Informe todo o dinheiro físico antes dos pagamentos. O sistema descontará automaticamente as diárias pagas em dinheiro e fará a conferência pelo saldo após os pagamentos.</p>'+
+    '<form id="cashRegisterCloseForm"><h3>Conferência dos valores recebidos</h3>'+
+    '<label for="cashRegisterCountedCash">Dinheiro recebido (R$)</label><input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 687,00">'+
+    '<label for="cashRegisterCountedPix">Pix recebido (R$)</label><input id="cashRegisterCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
+    '<label for="cashRegisterCountedCard">Cartão recebido (R$)</label><input id="cashRegisterCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 120,00">'+
+    '<p class="muted">Informe separadamente o que foi realmente recebido em cada forma. O sistema compara a soma com as vendas e confere o dinheiro físico após descontar as diárias pagas em dinheiro.</p>'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
-    '<p class="muted">O sistema calcula as vendas por forma de pagamento, desconta as diárias e compara o dinheiro contado com o saldo esperado em espécie. O PDF completo fica disponível para o ADM.</p>'+
+    '<p class="muted">Antes de concluir, você confirmará que conferiu os valores informados. Se cancelar, o caixa continuará aberto.</p>'+
     '<div id="cashRegisterFeedback" class="message">'+safe(feedback)+'</div>';
    area.insertAdjacentHTML('afterbegin','<div class="salon-screen-nav"><button type="button" class="secondary" id="backFromCash">← VOLTAR</button></div>');
    bindCashRegisterBack(role);
@@ -668,9 +670,15 @@ async function loadCashRegisterArea(role,userId,feedback=''){
    $('cashRegisterCloseForm').addEventListener('submit',async e=>{
     e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;
     try{
-     const cents=cashInputCents($('cashRegisterCountedCash').value);
+     const cash=cashInputCents($('cashRegisterCountedCash').value);
+     const pix=cashInputCents($('cashRegisterCountedPix').value);
+     const card=cashInputCents($('cashRegisterCountedCard').value);
+     if([cash,pix,card].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores de Dinheiro, Pix e Cartão.');
+     const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+     if(!confirmed){button.disabled=false;return;}
      const {data,error}=await supabase.rpc('close_cash_register_v2',{
-      p_session_id:session.id,p_counted_cash_cents:cents,p_closing_note:$('cashRegisterNote').value.trim()||null
+      p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
+      p_closing_note:$('cashRegisterNote').value.trim()||null
      });
      if(error)throw error;
      const diff=Number(data.difference_cents||0);
