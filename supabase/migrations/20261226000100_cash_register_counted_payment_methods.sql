@@ -14,6 +14,8 @@ create or replace function public.edit_pending_delivery_order(
 language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_result jsonb; v_order public.orders%rowtype; v_old_total integer;
 begin
+ select total_cents into v_old_total from public.orders where id=p_order_id for update;
+ if not found then raise exception 'Pedido não encontrado.'; end if;
  if p_manual_total_cents is not null and (p_manual_total_cents<0 or p_manual_total_cents>10000000) then
    raise exception 'O total manual deve estar entre R$ 0,00 e R$ 100.000,00.';
  end if;
@@ -28,7 +30,6 @@ begin
     or v_order.status='ENTREGUE'::public.order_status then
     raise exception 'O total manual só pode ser aplicado a pedidos ainda não pagos e aguardando aprovação.';
   end if;
-  v_old_total:=v_order.total_cents;
   update public.orders set total_cents=p_manual_total_cents where id=p_order_id;
   insert into public.audit_log(actor_user_id,action,entity_type,entity_id,details)
   values(auth.uid(),'ORDER_MANUAL_TOTAL_EDITED','order',p_order_id,
@@ -46,6 +47,8 @@ create or replace function public.edit_salon_order(
 language plpgsql security definer set search_path=public,private,pg_temp as $$
 declare v_result jsonb; v_order public.orders%rowtype; v_old_total integer;
 begin
+ select total_cents into v_old_total from public.orders where id=p_order_id for update;
+ if not found then raise exception 'Pedido não encontrado.'; end if;
  if p_manual_total_cents is not null and (p_manual_total_cents<0 or p_manual_total_cents>10000000) then
    raise exception 'O total manual deve estar entre R$ 0,00 e R$ 100.000,00.';
  end if;
@@ -57,7 +60,6 @@ begin
     or v_order.payment_status='PAGO' or v_order.paid_at is not null then
     raise exception 'O total manual só pode ser aplicado a pedidos do salão ativos e ainda não pagos.';
   end if;
-  v_old_total:=v_order.total_cents;
   update public.orders set total_cents=p_manual_total_cents where id=p_order_id;
   insert into public.audit_log(actor_user_id,action,entity_type,entity_id,details)
   values(auth.uid(),'ORDER_MANUAL_TOTAL_EDITED','order',p_order_id,
