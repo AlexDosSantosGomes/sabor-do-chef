@@ -380,7 +380,7 @@ function renderSalonOrderEditor(data){
     if(customer.length<2){alert('Informe o nome do cliente.');return;} if(!salonEditItems.length){alert('O pedido precisa ter pelo menos um item.');return;}
     const btn=$('saveSalonEdit');btn.disabled=true;btn.textContent='Salvando...';
     const payload=salonEditItems.map(i=>{const sides=(i.accompaniments_by_unit||[]).slice(0,i.quantity);while(sides.length<i.quantity)sides.push([]);return {product_id:i.product_id,quantity:i.quantity,notes:i.notes||'',accompaniments_by_unit:sides};});
-    const {error}=await supabase.rpc('edit_salon_order',{p_order_id:data.order.id,p_customer_name:customer,p_customer_notes:notes,p_items:payload});
+    const {error}=await supabase.rpc('edit_salon_order',{p_order_id:data.order.id,p_customer_name:customer,p_customer_notes:notes,p_items:payload,p_manual_total_cents:$('editSalonManualTotal').value.trim()?cashInputCents($('editSalonManualTotal').value):null});
     if(error){alert(error.message);btn.disabled=false;btn.textContent='Salvar alterações';return;}
     overlay.remove();await loadSalonOverview();
   });
@@ -645,10 +645,10 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     (paymentRows||'<p class="muted">Nenhuma diária registrada ainda.</p>')+
     '<p><strong>Total em dinheiro: '+cashMoney(cashTotal)+' · Total por Pix: '+cashMoney(pixTotal)+'</strong></p></section>' : '')+
     '<form id="cashRegisterCloseForm"><h3>Conferência dos valores recebidos</h3>'+
-    '<label for="cashRegisterCountedCash">Dinheiro recebido (R$)</label><input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 687,00">'+
+    '<label for="cashRegisterCountedCash">Dinheiro físico contado antes de pagar as diárias (R$)</label><input id="cashRegisterCountedCash" type="text" inputmode="decimal" required placeholder="Inclua o dinheiro inicial">'+
     '<label for="cashRegisterCountedPix">Pix recebido (R$)</label><input id="cashRegisterCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
     '<label for="cashRegisterCountedCard">Cartão recebido (R$)</label><input id="cashRegisterCountedCard" type="text" inputmode="decimal" required placeholder="Ex.: 120,00">'+
-    '<p class="muted">Informe separadamente o que foi realmente recebido em cada forma. O sistema compara a soma com as vendas e confere o dinheiro físico após descontar as diárias pagas em dinheiro.</p>'+
+    '<p class="muted">Informe o dinheiro físico do caixa incluindo a abertura e antes de descontar as diárias. O sistema desconta as diárias em dinheiro para mostrar o saldo esperado após pagamentos. Pix e Cartão devem refletir os recebimentos das vendas.</p>'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">Antes de concluir, você confirmará que conferiu os valores informados. Se cancelar, o caixa continuará aberto.</p>'+
