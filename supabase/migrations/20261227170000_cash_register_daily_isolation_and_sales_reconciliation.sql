@@ -432,4 +432,11 @@ end; $;
 revoke all on function public.set_delivery_order_action(uuid,text,text) from public,anon;
 grant execute on function public.set_delivery_order_action(uuid,text,text) to authenticated;
 
+
+-- Desativa os endpoints legados de fechamento para impedir que uma chamada
+-- direta contorne a regra de mesmo dia. A interface usa a função nova acima.
+revoke all on function public.close_cash_register(uuid,bigint,text) from public,anon,authenticated;
+revoke all on function public.close_cash_register_v2(uuid,bigint,text) from public,anon,authenticated;
+revoke all on function public.close_cash_register_v2(uuid,bigint,bigint,bigint,text) from public,anon,authenticated;
+
 commit;
