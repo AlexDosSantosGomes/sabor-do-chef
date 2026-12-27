@@ -233,7 +233,7 @@ begin
    'cashbox_purchases_cents',p_cashbox_purchases_cents,
    'cash_left_for_next_day_cents_informational',p_cash_left_for_next_day_cents,
    'close_status',v_status,
-   'closing_note',nullif(trim(coalesce(p_closing_note,''),''))
+   'closing_note',nullif(trim(coalesce(p_closing_note,'')), ''))
   ));
 
  return jsonb_build_object(
