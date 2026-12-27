@@ -651,7 +651,8 @@ async function loadCashRegisterArea(role,userId,feedback=''){
     '<p class="muted">Informe o dinheiro físico contado antes de pagar as diárias, já considerando as compras pagas com dinheiro do caixa. Inclua o dinheiro inicial. Pix e Cartão devem refletir os recebimentos das vendas.</p>'+
     '<label for="cashRegisterDayPurchases">Compras do Dia (R$)</label><input id="cashRegisterDayPurchases" type="text" inputmode="decimal" placeholder="Ex.: 180,00">'+
     '<label for="cashRegisterCashboxPurchases">Compras com dinheiro do caixa (R$)</label><input id="cashRegisterCashboxPurchases" type="text" inputmode="decimal" placeholder="Ex.: 75,00">'+
-    '<p class="muted">Compras do Dia será informativo. Compras com dinheiro do caixa será descontado do dinheiro esperado no fechamento e considerado na conferência.</p>'+
+    '<label for="cashRegisterLeftNextDay">Dinheiro deixado no caixa para o dia seguinte (R$)</label><input id="cashRegisterLeftNextDay" type="text" inputmode="decimal" required placeholder="Ex.: 50,00">'+
+    '<p class="muted">Compras do Dia será informativo. Compras com dinheiro do caixa será descontado do dinheiro esperado no fechamento e considerado na conferência. Informe também quanto ficará fisicamente no caixa para o próximo dia.</p>'+
     '<label for="cashRegisterNote">Observação do fechamento (opcional)</label><input id="cashRegisterNote" maxlength="300" placeholder="Explique alguma diferença, se houver">'+
     '<button class="primary" type="submit">Fechar meu caixa</button></form>'+
     '<p class="muted">Antes de concluir, você confirmará que conferiu os valores informados. Se cancelar, o caixa continuará aberto.</p>'+
@@ -678,13 +679,15 @@ async function loadCashRegisterArea(role,userId,feedback=''){
      const card=cashInputCents($('cashRegisterCountedCard').value);
      const dayPurchases=cashInputCents($('cashRegisterDayPurchases').value);
      const cashboxPurchases=cashInputCents($('cashRegisterCashboxPurchases').value);
-     if([cash,pix,card,dayPurchases,cashboxPurchases].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores do fechamento e das compras.');
-     const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\nCompras do Dia: '+cashMoney(dayPurchases)+'\\nCompras com dinheiro do caixa: '+cashMoney(cashboxPurchases)+'\\n\\nCompras do Dia é apenas informativo. Compras com dinheiro do caixa será descontado do dinheiro esperado e considerado na conferência.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+     const cashLeftNextDay=cashInputCents($('cashRegisterLeftNextDay').value);
+     if([cash,pix,card,dayPurchases,cashboxPurchases,cashLeftNextDay].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores do fechamento, das compras e do dinheiro deixado para amanhã.');
+     const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\nCompras do Dia: '+cashMoney(dayPurchases)+'\\nCompras com dinheiro do caixa: '+cashMoney(cashboxPurchases)+'\\nDinheiro deixado no caixa para o dia seguinte: '+cashMoney(cashLeftNextDay)+'\\n\\nCompras do Dia é apenas informativo. Compras com dinheiro do caixa será descontado do dinheiro esperado e considerado na conferência.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
      if(!confirmed){button.disabled=false;return;}
      const {data,error}=await supabase.rpc('close_cash_register_with_purchases',{
       p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
       p_closing_note:$('cashRegisterNote').value.trim()||null,
-      p_day_purchases_cents:dayPurchases,p_cashbox_purchases_cents:cashboxPurchases
+      p_day_purchases_cents:dayPurchases,p_cashbox_purchases_cents:cashboxPurchases,
+      p_cash_left_for_next_day_cents:cashLeftNextDay
      });
      if(error)throw error;
      const diff=Number(data.difference_cents||0);
