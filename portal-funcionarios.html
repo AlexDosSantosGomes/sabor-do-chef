@@ -618,7 +618,7 @@ async function loadCashRegisterArea(role,userId,feedback=''){
  area.innerHTML='<p class="muted">Consultando seu caixa...</p>';
  try{
   const {data:session,error}=await supabase.from('cash_register_sessions')
-   .select('id,role,opened_at,opening_cash_cents')
+   .select('id,role,opened_at,opening_cash_cents,business_date')
    .eq('user_id',userId).is('closed_at',null).maybeSingle();
   if(error)throw error;
   if(session){
@@ -631,7 +631,10 @@ async function loadCashRegisterArea(role,userId,feedback=''){
    const paymentRows=(payments||[]).map(p=>'<div class="salon-cash-payment-row"><strong>'+safe(p.staff_name)+'</strong><span>'+safe(p.job_title)+' · '+(p.payment_method==='CASH'?'Dinheiro':'Pix')+'</span><strong>'+cashMoney(p.amount_cents)+'</strong></div>').join('');
    const cashTotal=(payments||[]).filter(p=>p.payment_method==='CASH').reduce((n,p)=>n+Number(p.amount_cents||0),0);
    const pixTotal=(payments||[]).filter(p=>p.payment_method==='PIX').reduce((n,p)=>n+Number(p.amount_cents||0),0);
+   const todayBusinessDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const staleSessionNotice=session.business_date&&session.business_date!==todayBusinessDate?'<div class="notice"><strong>ATENÇÃO: esta abertura é de '+new Date(session.business_date+'T12:00:00').toLocaleDateString('pt-BR')+'.</strong><br>O fechamento considerará somente as vendas desse dia. Conclua este fechamento antes de abrir o caixa de hoje.</div>':'';
    area.innerHTML='<div class="top"><h2>Caixa aberto</h2><span class="pill">EM ABERTO</span></div>'+
+    staleSessionNotice+
     '<p class="muted">Login: '+safe(role)+' · Aberto em '+new Date(session.opened_at).toLocaleString('pt-BR')+'</p>'+
     '<p><strong>Dinheiro inicial: '+cashMoney(session.opening_cash_cents)+'</strong></p>'+
     (role==='SALON' ? '<section class="cash-close-box"><h3>Pagamentos de diárias dos funcionários</h3>'+
