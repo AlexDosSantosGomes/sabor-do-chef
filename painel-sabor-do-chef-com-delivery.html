@@ -932,8 +932,24 @@ function renderAdminCashSession(session,feedback=''){
   const target=$('adminCashSessionControls');
   if(session){
     const todayBusinessDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const staleSessionNotice=session.business_date&&session.business_date!==todayBusinessDate?'<div class="notice"><strong>ATENÇÃO: esta abertura é de '+new Date(session.business_date+'T12:00:00').toLocaleDateString('pt-BR')+'.</strong><br>O fechamento considerará somente as vendas desse dia. Conclua este fechamento antes de abrir o caixa de hoje.</div>':'';
-    target.innerHTML=staleSessionNotice+'<p><span class="status">CAIXA ABERTO</span></p>'+
+    if(session.business_date&&session.business_date!==todayBusinessDate){
+      target.innerHTML='<div class="notice"><strong>Caixa anterior expirado.</strong><br>Esta abertura não foi fechada no mesmo dia e não será usada no fechamento de hoje. Abra um novo caixa para iniciar o expediente atual.</div>'+
+        '<form id="adminCashOpenForm"><label for="adminCashOpening">Dinheiro inicial do caixa de hoje (R$)</label>'+
+        '<input id="adminCashOpening" type="text" inputmode="decimal" required placeholder="Ex.: 100,00">'+
+        '<button class="primary" type="submit">Abrir caixa de hoje</button></form>';
+      $('adminCashOpenForm').addEventListener('submit',async event=>{
+        event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
+        try{
+          const {error}=await supabase.rpc('open_cash_register',{p_opening_cash_cents:cashInputCents($('adminCashOpening').value)});
+          if(error)throw error;
+          showMessage('adminCashSessionMessage','A abertura anterior foi expirada e o caixa de hoje foi aberto.','success');
+          await loadAdminCashSession();await loadCashRegisterAudit();
+        }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível abrir o caixa de hoje.','error');button.disabled=false;}
+      });
+      if(feedback)showMessage('adminCashSessionMessage',feedback,'success');
+      return;
+    }
+    target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
       '<form id="adminCashCloseForm"><p class="muted">O sistema calcula automaticamente as vendas válidas de salão, delivery e retirada. Fiado e convênios ficam fora desse total. Informe abaixo quanto recebeu em cada forma de pagamento para a conferência automática.</p>'+
