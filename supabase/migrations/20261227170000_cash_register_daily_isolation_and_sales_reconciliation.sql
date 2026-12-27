@@ -311,7 +311,7 @@ create or replace function public.record_staff_daily_payment(
 ) returns jsonb
 language plpgsql security definer
 set search_path = public, private, pg_temp
-as $
+as $$
 declare v_session public.cash_register_sessions%rowtype; v_staff public.payroll_staff%rowtype; v_id uuid;
 begin
   if auth.uid() is null or not (private.is_active_admin() or private.has_staff_role('SALON')) then
@@ -335,7 +335,7 @@ begin
       'amount_cents',p_amount_cents,'payment_method',p_payment_method));
   return jsonb_build_object('id',v_id,'staff_name',v_staff.full_name,'amount_cents',p_amount_cents,'payment_method',p_payment_method);
 end;
-$;
+$$;
 revoke all on function public.record_staff_daily_payment(uuid,uuid,bigint,text) from public,anon;
 grant execute on function public.record_staff_daily_payment(uuid,uuid,bigint,text) to authenticated;
 
@@ -398,7 +398,7 @@ revoke all on function public.close_dining_tab_with_payment(uuid,text,text) from
 grant execute on function public.close_dining_tab_with_payment(uuid,text,text) to authenticated;
 
 create or replace function public.set_delivery_order_action(p_order_id uuid,p_action text,p_reason text default null)
-returns boolean language plpgsql security definer set search_path=public,pg_temp as $
+returns boolean language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_status public.order_status; v_type public.order_type;
 begin
  if (select auth.uid()) is null then raise exception 'É necessário entrar com uma conta autorizada.'; end if;
