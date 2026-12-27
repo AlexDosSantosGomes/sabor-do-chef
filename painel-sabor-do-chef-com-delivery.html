@@ -937,7 +937,7 @@ function renderAdminCashSession(session,feedback=''){
       '<form id="adminCashCloseForm"><p class="muted">O sistema calcula automaticamente as vendas válidas de salão, delivery e retirada. Fiado e convênios ficam fora desse total. Informe abaixo quanto recebeu em cada forma de pagamento para a conferência automática.</p>'+
       '<label for="adminCashCountedCash">Dinheiro físico contado (inclua o fundo inicial) (R$)</label>'+
       '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 410,00">'+
-      '<p class="muted">Conte todo o dinheiro físico que ficou com você, incluindo o fundo inicial e já considerando as compras pagas em espécie. O sistema desconta a abertura e recompõe essas compras para comparar somente as vendas.</p>'+
+      '<p class="muted">Conte todo o dinheiro físico que sobrou no final do dia, incluindo o fundo inicial. Informe as diárias pagas em dinheiro e as compras pagas com o caixa; o sistema recompõe essas saídas e desconta a abertura para comparar somente as vendas.</p>'+
       '<label for="adminCashLeftNextDay">Valor deixado no caixa para o dia seguinte (R$)</label>'+
       '<input id="adminCashLeftNextDay" type="text" inputmode="decimal" required placeholder="Ex.: 50,00">'+
       '<label for="adminCashCountedPix">Pix recebido (R$)</label><input id="adminCashCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
