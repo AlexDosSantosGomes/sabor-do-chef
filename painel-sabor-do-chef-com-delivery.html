@@ -2449,7 +2449,7 @@ async function loadFinancialReport() {
    ['Pagamentos de funcionários',formatMoneyCents(data.staff_total_payments_cents)],
    ['Saldo Pix em conta',formatMoneyCents(data.pix_balance_cents)],
    ['Cartão a liquidar',formatMoneyCents(data.card_receivable_cents)],
-   ['Divergência em espécie',closed?(differences===0?'Sem divergência':(differences<0?'Falta ':'Sobra ')+formatMoneyCents(Math.abs(differences))):'Aguardando fechamento']
+   ['Divergência de recebimentos',closed?(differences===0?'Sem divergência':(differences<0?'Falta ':'Sobra ')+formatMoneyCents(Math.abs(differences))):'Aguardando fechamento']
   ].map(([label,value])=>'<article class="finance-card"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(value)+'</strong></article>').join('');
   await loadMonthlyFinanceReport();
   showMessage('financeMessage',new Date(dateValue+'T12:00:00').toLocaleDateString('pt-BR')+' · '+sessions.length+' caixa(s), '+closed+' fechado(s). Indicadores e movimento filtrados por este dia.','success');
