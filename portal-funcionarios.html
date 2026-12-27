@@ -738,7 +738,8 @@ async function startSession(user){
     $('activeLoginName').textContent=loginDisplayName;
     $('activeLoginName').classList.remove('hidden');
     $('welcomeTitle').textContent='Bem-vindo(a)';
-    $('roleLabel').textContent='Perfil identificado: '+role;
+    const displayRole=role==='SALON'?'SALÃO':role;
+    $('roleLabel').textContent='Perfil identificado: '+displayRole;
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
     currentPortalUserId=user.id;
     $('cashRegisterArea').classList.add('hidden');
