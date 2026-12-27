@@ -168,12 +168,14 @@ begin
    and coalesce(o.is_fiado,false) = false
    and (
     (o.order_type = 'SALAO'::public.order_type
-      and o.paid_at >= v_day_start and o.paid_at < v_day_end)
+      and o.paid_at >= v_day_start and o.paid_at < v_day_end
+      and o.paid_at <= v_closed_at)
     or
     (o.order_type in ('DELIVERY'::public.order_type,'PICKUP'::public.order_type)
       and o.status = 'ENTREGUE'::public.order_status
       and coalesce(o.paid_at,o.created_at) >= v_day_start
-      and coalesce(o.paid_at,o.created_at) < v_day_end)
+      and coalesce(o.paid_at,o.created_at) < v_day_end
+      and coalesce(o.paid_at,o.created_at) <= v_closed_at)
    );
 
  -- O funcionário conta o dinheiro físico que sobrou no fim do dia, incluindo
