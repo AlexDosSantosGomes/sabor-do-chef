@@ -44,7 +44,19 @@ begin
 
   if found then
     if v_open_session.business_date < v_business_date then
-      raise exception 'Existe um caixa aberto de um dia anterior (%). Feche essa abertura antes de iniciar o caixa de hoje. As vendas serão conferidas somente no dia correto.', to_char(v_open_session.business_date, 'DD/MM/YYYY');
+      -- A sessão que atravessou a virada do dia expira sem fechamento financeiro.
+      -- Ela não pode receber vendas nem valores do novo expediente.
+      update public.cash_register_sessions
+      set closed_at = v_business_date::timestamp at time zone 'America/Sao_Paulo',
+          closed_by = null,
+          close_status = 'EXPIRADO'
+      where id = v_open_session.id and closed_at is null;
+
+      insert into public.audit_log(actor_user_id,action,entity_type,entity_id,details)
+      values(auth.uid(),'CASH_REGISTER_EXPIRED','cash_register',v_open_session.id,
+        jsonb_build_object('business_date',v_open_session.business_date,
+          'expired_on',v_business_date,
+          'reason','Abertura não foi fechada no mesmo dia.'));
     else
       raise exception 'Este login já possui um caixa aberto hoje. Feche o caixa atual antes de abrir outro.';
     end if;
@@ -134,6 +146,9 @@ begin
  if not found then raise exception 'Abertura de caixa não encontrada.'; end if;
  if v_session.user_id <> auth.uid() and not private.is_active_admin() then
   raise exception 'Você só pode fechar o caixa do seu próprio login.';
+ end if;
+ if v_session.business_date <> (now() at time zone 'America/Sao_Paulo')::date then
+  raise exception 'O caixa deve ser aberto e fechado no mesmo dia. Esta abertura venceu e não pode ser usada no expediente atual.';
  end if;
  if v_session.closed_at is not null then
   return jsonb_build_object('id',v_session.id,'already_closed',true,
