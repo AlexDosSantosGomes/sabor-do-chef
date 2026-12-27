@@ -751,7 +751,7 @@ header>div{min-width:0}
     </div>
       <div class="cash-close-box" id="adminCashSessionBox">
         <h3>Meu caixa — este login</h3>
-        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara o dinheiro contado com o saldo esperado em espécie, já descontadas as diárias pagas em dinheiro.</p>
+        <p class="muted">Abra seu caixa informando o dinheiro inicial. No fechamento, o sistema compara dinheiro das vendas + Pix + cartão informados com o total de vendas registrado no dia. Compras, diárias e valor deixado para amanhã ficam separados da conferência.</p>
         <div id="adminCashSessionControls"><p class="muted">Carregando seu caixa...</p></div>
         <div id="adminCashSessionMessage" class="message muted" aria-live="polite"></div>
       </div>
@@ -2444,7 +2444,7 @@ async function loadFinancialReport() {
    ['Vendas recebidas por Pix + cartão',formatMoneyCents(data.pix_card_entries_cents)],
    ['Fiado lançado no dia (fora das vendas)',formatMoneyCents(data.fiado_sales_cents)],
    ['Abertura de caixa',formatMoneyCents(openCash)],
-   ['Dinheiro esperado após diárias',formatMoneyCents(data.cash_balance_cents)],
+   ['Saldo em espécie após diárias (informativo)',formatMoneyCents(data.cash_balance_cents)],
    ['Dinheiro contado',closed?formatMoneyCents(countedCash):'Aguardando fechamento'],
    ['Pagamentos de funcionários',formatMoneyCents(data.staff_total_payments_cents)],
    ['Saldo Pix em conta',formatMoneyCents(data.pix_balance_cents)],
