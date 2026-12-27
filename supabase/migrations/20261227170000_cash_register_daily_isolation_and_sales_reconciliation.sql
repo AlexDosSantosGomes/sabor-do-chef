@@ -12,6 +12,13 @@ alter table public.cash_register_sessions
   alter column business_date set default ((now() at time zone 'America/Sao_Paulo')::date),
   alter column business_date set not null;
 
+-- Uma sessão que atravessa a virada do dia é expirada, não fechada financeiramente.
+alter table public.cash_register_sessions
+  drop constraint if exists cash_register_sessions_close_status_check;
+alter table public.cash_register_sessions
+  add constraint cash_register_sessions_close_status_check
+  check (close_status in ('ABERTO','CONFERIDO','DIVERGENCIA','EXPIRADO'));
+
 create index if not exists cash_register_sessions_business_date_idx
   on public.cash_register_sessions(business_date, user_id);
 
@@ -49,6 +56,8 @@ begin
       update public.cash_register_sessions
       set closed_at = v_business_date::timestamp at time zone 'America/Sao_Paulo',
           closed_by = null,
+          counted_cash_cents = 0,
+          difference_cents = 0,
           close_status = 'EXPIRADO'
       where id = v_open_session.id and closed_at is null;
 
