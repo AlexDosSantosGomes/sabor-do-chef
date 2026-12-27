@@ -931,7 +931,9 @@ function cashInputCents(value){
 function renderAdminCashSession(session,feedback=''){
   const target=$('adminCashSessionControls');
   if(session){
-    target.innerHTML='<p><span class="status">CAIXA ABERTO</span></p>'+
+    const todayBusinessDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const staleSessionNotice=session.business_date&&session.business_date!==todayBusinessDate?'<div class="notice"><strong>ATENÇÃO: esta abertura é de '+new Date(session.business_date+'T12:00:00').toLocaleDateString('pt-BR')+'.</strong><br>O fechamento considerará somente as vendas desse dia. Conclua este fechamento antes de abrir o caixa de hoje.</div>':'';
+    target.innerHTML=staleSessionNotice+'<p><span class="status">CAIXA ABERTO</span></p>'+
       '<p>Aberto em <strong>'+escapeHTML(new Date(session.opened_at).toLocaleString('pt-BR'))+'</strong></p>'+
       '<p>Dinheiro inicial: <strong>'+formatMoneyCents(session.opening_cash_cents)+'</strong></p>'+
       '<form id="adminCashCloseForm"><p class="muted">O sistema calcula automaticamente as vendas válidas de salão, delivery e retirada. Fiado e convênios ficam fora desse total. Informe abaixo quanto recebeu em cada forma de pagamento para a conferência automática.</p>'+
@@ -991,7 +993,7 @@ function renderAdminCashSession(session,feedback=''){
 async function loadAdminCashSession(){
   if(!currentUser)return;
   const {data,error}=await supabase.from('cash_register_sessions')
-    .select('id,role,opened_at,opening_cash_cents')
+    .select('id,role,opened_at,opening_cash_cents,business_date')
     .eq('user_id',currentUser.id).is('closed_at',null).maybeSingle();
   if(error)throw error;
   renderAdminCashSession(data||null);
