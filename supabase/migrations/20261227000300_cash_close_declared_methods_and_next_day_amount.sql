@@ -8,7 +8,9 @@ alter table public.cash_register_sessions
 -- A conferência passa a comparar o total declarado pelo funcionário com o
 -- total de vendas válido do sistema, sem usar payment_method dos pedidos
 -- para decidir quanto deveria ter sido recebido em dinheiro/Pix/cartão.
-create or replace function public.close_cash_register_with_purchases(
+drop function if exists public.close_cash_register_with_purchases(uuid,bigint,bigint,bigint,text,bigint,bigint);
+
+create function public.close_cash_register_with_purchases(
  p_session_id uuid,
  p_counted_cash_cents bigint,
  p_counted_pix_cents bigint,
