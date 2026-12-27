@@ -937,7 +937,7 @@ function renderAdminCashSession(session,feedback=''){
       '<form id="adminCashCloseForm"><p class="muted">O sistema calcula automaticamente as vendas válidas de salão, delivery e retirada. Fiado e convênios ficam fora desse total. Informe abaixo quanto recebeu em cada forma de pagamento para a conferência automática.</p>'+
       '<label for="adminCashCountedCash">Dinheiro físico contado (inclua o fundo inicial) (R$)</label>'+
       '<input id="adminCashCountedCash" type="text" inputmode="decimal" required placeholder="Ex.: 410,00">'+
-      '<p class="muted">Informe o total físico contado, incluindo o fundo inicial e já descontando compras pagas com dinheiro do caixa. O sistema separa o fundo inicial para calcular o dinheiro recebido nas vendas.</p>'+
+      '<p class="muted">Conte todo o dinheiro físico que ficou com você, incluindo o fundo inicial e já considerando as compras pagas em espécie. O sistema desconta a abertura e recompõe essas compras para comparar somente as vendas.</p>'+
       '<label for="adminCashLeftNextDay">Valor deixado no caixa para o dia seguinte (R$)</label>'+
       '<input id="adminCashLeftNextDay" type="text" inputmode="decimal" required placeholder="Ex.: 50,00">'+
       '<label for="adminCashCountedPix">Pix recebido (R$)</label><input id="adminCashCountedPix" type="text" inputmode="decimal" required placeholder="Ex.: 250,00">'+
@@ -957,7 +957,7 @@ function renderAdminCashSession(session,feedback=''){
         const cashboxPurchases=cashInputCents($('adminCashCashboxPurchases').value);
         const cashLeftNextDay=cashInputCents($('adminCashLeftNextDay').value);
         if([cash,pix,card,dayPurchases,cashboxPurchases,cashLeftNextDay].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores do fechamento e das compras.');
-        const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+formatMoneyCents(cash)+'\\nPix: '+formatMoneyCents(pix)+'\\nCartão: '+formatMoneyCents(card)+'\\nCompras do Dia: '+formatMoneyCents(dayPurchases)+'\\nCompras com dinheiro do caixa: '+formatMoneyCents(cashboxPurchases)+'\\nValor deixado no caixa para o dia seguinte: '+formatMoneyCents(cashLeftNextDay)+'\\n\\nCompras do Dia é apenas informativo. Compras com dinheiro do caixa será descontado do dinheiro esperado e considerado na conferência.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
+        const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+formatMoneyCents(cash)+'\\nPix: '+formatMoneyCents(pix)+'\\nCartão: '+formatMoneyCents(card)+'\\nCompras do Dia: '+formatMoneyCents(dayPurchases)+'\\nCompras com dinheiro do caixa: '+formatMoneyCents(cashboxPurchases)+'\\nValor deixado no caixa para o dia seguinte: '+formatMoneyCents(cashLeftNextDay)+'\\n\\nCompras do Dia e o dinheiro deixado para amanhã são apenas informativos. Compras pagas em dinheiro são recompostas na conferência das vendas.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
         if(!confirmed){button.disabled=false;return;}
         const {data,error}=await supabase.rpc('close_cash_register_with_purchases',{
           p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
@@ -966,11 +966,9 @@ function renderAdminCashSession(session,feedback=''){
           p_cash_left_for_next_day_cents:cashLeftNextDay
         });
         if(error)throw error;
-        const diff=Number(data.difference_cents||0);
         const methodsDiff=Number(data.methods_total_difference_cents||0);
-        const cashResult=diff===0?'Dinheiro em espécie: sem divergência':(diff<0?'Dinheiro em espécie: falta ':'Dinheiro em espécie: sobra ')+formatMoneyCents(Math.abs(diff));
-        const methodsResult=methodsDiff===0?'Vendas por forma de pagamento: sem divergência':(methodsDiff<0?'Vendas por forma de pagamento: falta ':'Vendas por forma de pagamento: sobra ')+formatMoneyCents(Math.abs(methodsDiff));
-        showMessage('adminCashSessionMessage','Fechamento registrado. '+cashResult+'. '+methodsResult+'. Total de vendas calculado pelo sistema: '+formatMoneyCents(data.expected_methods_total_cents)+' · Total informado: '+formatMoneyCents(data.counted_methods_total_cents)+'. Dinheiro esperado após compras e diárias: '+formatMoneyCents(data.expected_cash_cents)+' · Dinheiro contado: '+formatMoneyCents(data.counted_cash_cents),data.close_status==='CONFERIDO'?'success':'error');
+        const methodsResult=methodsDiff===0?'Sem divergência':(methodsDiff<0?'Falta ':'Sobra ')+formatMoneyCents(Math.abs(methodsDiff));
+        showMessage('adminCashSessionMessage','Fechamento registrado. '+methodsResult+'. Total de vendas calculado pelo sistema: '+formatMoneyCents(data.expected_methods_total_cents)+' · Total informado pelo funcionário: '+formatMoneyCents(data.counted_methods_total_cents),data.close_status==='CONFERIDO'?'success':'error');
         await loadAdminCashSession();await loadCashRegisterAudit();
       }catch(error){showMessage('adminCashSessionMessage',error.message||'Não foi possível fechar o caixa.','error');button.disabled=false;}
     });
