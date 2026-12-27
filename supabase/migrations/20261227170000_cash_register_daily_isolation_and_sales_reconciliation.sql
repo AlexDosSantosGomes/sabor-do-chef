@@ -428,7 +428,7 @@ begin
  else raise exception 'Ação inválida.';
  end if;
  return true;
-end; $;
+end; $$;
 revoke all on function public.set_delivery_order_action(uuid,text,text) from public,anon;
 grant execute on function public.set_delivery_order_action(uuid,text,text) to authenticated;
 
