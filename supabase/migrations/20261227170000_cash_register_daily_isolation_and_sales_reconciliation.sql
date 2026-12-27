@@ -103,6 +103,7 @@ declare
  v_total_sales bigint := 0;
  v_order_count integer := 0;
  v_counted_cash_sales bigint := 0;
+ v_staff_cash_payments bigint := 0;
  v_counted_methods_total bigint := 0;
  v_methods_difference bigint := 0;
  v_status text;
@@ -175,11 +176,18 @@ begin
       and coalesce(o.paid_at,o.created_at) < v_day_end)
    );
 
- -- O funcionário conta o dinheiro físico total, incluindo o fundo inicial.
- -- Compras pagas em espécie são recompostas para chegar ao dinheiro bruto das vendas.
+ -- O funcionário conta o dinheiro físico que sobrou no fim do dia, incluindo
+ -- o fundo inicial e depois das diárias pagas em espécie e das compras do caixa.
+ -- Recompomos essas saídas para comparar o valor bruto das vendas.
+ select coalesce(sum(amount_cents),0)::bigint
+ into v_staff_cash_payments
+ from public.staff_daily_payments
+ where cash_register_session_id = p_session_id and payment_method = 'CASH';
+
  v_counted_cash_sales := p_counted_cash_cents
    - coalesce(v_session.opening_cash_cents,0)
-   + p_cashbox_purchases_cents;
+   + p_cashbox_purchases_cents
+   + v_staff_cash_payments;
  v_counted_methods_total := v_counted_cash_sales + p_counted_pix_cents + p_counted_card_cents;
  v_methods_difference := v_counted_methods_total - v_total_sales;
  v_status := case when v_methods_difference = 0 then 'CONFERIDO' else 'DIVERGENCIA' end;
@@ -224,6 +232,7 @@ begin
    'counted_cash_physical_cents',p_counted_cash_cents,
    'opening_cash_subtracted_cents',v_session.opening_cash_cents,
    'cashbox_purchases_readded_cents',p_cashbox_purchases_cents,
+   'staff_cash_payments_readded_cents',v_staff_cash_payments,
    'counted_cash_sales_cents',v_counted_cash_sales,
    'counted_pix_received_cents',p_counted_pix_cents,
    'counted_card_received_cents',p_counted_card_cents,
