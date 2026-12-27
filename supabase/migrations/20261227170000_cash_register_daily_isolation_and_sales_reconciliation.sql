@@ -156,15 +156,15 @@ begin
  if v_session.user_id <> auth.uid() and not private.is_active_admin() then
   raise exception 'Você só pode fechar o caixa do seu próprio login.';
  end if;
- if v_session.business_date <> (now() at time zone 'America/Sao_Paulo')::date then
-  raise exception 'O caixa deve ser aberto e fechado no mesmo dia. Esta abertura venceu e não pode ser usada no expediente atual.';
- end if;
  if v_session.closed_at is not null then
   return jsonb_build_object('id',v_session.id,'already_closed',true,
     'business_date',v_session.business_date,'close_status',v_session.close_status,
     'expected_methods_total_cents',coalesce(v_session.total_sales_cents,0),
     'counted_methods_total_cents',v_session.counted_methods_total_cents,
     'methods_total_difference_cents',v_session.methods_total_difference_cents);
+ end if;
+ if v_session.business_date <> (now() at time zone 'America/Sao_Paulo')::date then
+  raise exception 'O caixa deve ser aberto e fechado no mesmo dia. Esta abertura venceu e não pode ser usada no expediente atual.';
  end if;
  if v_session.role not in ('ADMIN','SALON') then
   raise exception 'Este caixa não pertence a uma operação autorizada.';
