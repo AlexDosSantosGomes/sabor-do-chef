@@ -2526,7 +2526,14 @@ async function generateDailyManagementPdf(){
   const {data:auditData,error:auditError}=await supabase.rpc('get_cash_register_audit',{p_start_date:dateValue,p_end_date:dateValue});
   if(auditError)throw auditError;
   const auditById=new Map((Array.isArray(auditData)?auditData:[]).map(row=>[row.id,row]));
-  const products=data.products||[],ranking=data.ranking||[],stock=data.stock||[],payments=data.staff_payments||[],sessions=(data.cash_sessions||[]).map(session=>({...session,...(auditById.get(session.id)||{})}));
+  const products=data.products||[],ranking=data.ranking||[],stock=data.stock||[],payments=data.staff_payments||[];
+  let sessions=(data.cash_sessions||[]).map(session=>({...session,...(auditById.get(session.id)||{})}));
+  if(sessions.length){
+   const {data:carryoverData,error:carryoverError}=await supabase.from('cash_register_sessions').select('id,cash_left_for_next_day_cents').in('id',sessions.map(session=>session.id));
+   if(carryoverError)throw carryoverError;
+   const carryoverById=new Map((carryoverData||[]).map(row=>[row.id,row.cash_left_for_next_day_cents]));
+   sessions=sessions.map(session=>({...session,cash_left_for_next_day_cents:carryoverById.get(session.id)??null}));
+  }
   const rows=(items,cols,empty)=>items.length?items.map(item=>'<tr>'+cols.map(c=>'<td>'+c(item)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">'+empty+'</td></tr>';
   const categoryKey=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const isBeverage=x=>categoryKey(x.category_name).includes('bebida');
