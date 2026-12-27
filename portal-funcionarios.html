@@ -218,11 +218,15 @@ button,.link{display:inline-block;border:0;border-radius:10px;padding:12px 16px;
 </style>
 
 <style>
+.active-login-name{margin-top:6px;font-size:13px;font-weight:700;color:#b5121b}.active-login-name::before{content:"Login ativo: ";font-weight:500;color:#68707d}
+</style>
+
+<style>
 .salon-cash-payment-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eceef2;font-size:13px}.salon-cash-payment-row span{color:#68707d}@media(max-width:520px){.salon-cash-payment-row{grid-template-columns:1fr auto}.salon-cash-payment-row span{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
 <body>
-<header><div><h1>Sabor do Chef</h1><small>Portal de funcionários</small></div><button id="logoutBtn" class="secondary hidden" type="button">Sair</button></header>
+<header><div><h1>Sabor do Chef</h1><small>Portal de funcionários</small><div id="activeLoginName" class="active-login-name hidden" aria-live="polite"></div></div><button id="logoutBtn" class="secondary hidden" type="button">Sair</button></header>
 <main>
 <section id="loginScreen" class="card login">
 <div class="brand">Sabor do Chef</div>
@@ -301,7 +305,7 @@ $('confirmPaymentReceived').addEventListener('click',async()=>{
   await loadSalonOverview();
 });
 function message(id,text,type=''){const el=$(id);el.textContent=text;el.className='message '+type}
-function showLogin(){ $('loginScreen').classList.remove('hidden');$('passwordScreen').classList.add('hidden');$('portalScreen').classList.add('hidden');$('logoutBtn').classList.add('hidden'); }
+function showLogin(){ $('loginScreen').classList.remove('hidden');$('passwordScreen').classList.add('hidden');$('portalScreen').classList.add('hidden');$('logoutBtn').classList.add('hidden');$('activeLoginName').classList.add('hidden');$('activeLoginName').textContent=''; }
 function showPassword(){ $('loginScreen').classList.add('hidden');$('portalScreen').classList.add('hidden');$('passwordScreen').classList.remove('hidden');$('logoutBtn').classList.add('hidden'); }
 function showPortal(){ $('loginScreen').classList.add('hidden');$('portalScreen').classList.remove('hidden');$('logoutBtn').classList.remove('hidden'); }
 function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -730,6 +734,9 @@ async function startSession(user){
     if(!role) throw new Error('Esta conta ainda não possui um perfil de acesso ativo. Peça ao administrador para atribuir o perfil.');
     currentPortalRole=role;
     showPortal();
+    const loginDisplayName=String(user.user_metadata?.full_name||user.user_metadata?.name||user.user_metadata?.display_name||user.email||'Conta autenticada').trim();
+    $('activeLoginName').textContent=loginDisplayName;
+    $('activeLoginName').classList.remove('hidden');
     $('welcomeTitle').textContent='Bem-vindo(a)';
     $('roleLabel').textContent='Perfil identificado: '+role;
     $('adminLink').classList.toggle('hidden',role!=='ADMIN');
