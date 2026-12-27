@@ -2,7 +2,6 @@ begin;
 
 alter table public.cash_register_sessions
   add column if not exists cash_left_for_next_day_cents bigint
-  not null default 0
   check (cash_left_for_next_day_cents >= 0);
 
 -- A conferência passa a comparar o total declarado pelo funcionário com o
