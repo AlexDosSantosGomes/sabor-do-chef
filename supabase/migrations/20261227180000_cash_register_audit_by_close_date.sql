@@ -40,6 +40,7 @@ begin
     left join auth.users close_user on close_user.id=s.closed_by
     left join public.admin_profiles close_admin on close_admin.user_id=s.closed_by
     where s.closed_at is not null
+      and coalesce(s.close_status,'') <> 'EXPIRADO'
       and s.closed_at >= (p_start_date::timestamp at time zone 'America/Sao_Paulo')
       and s.closed_at < ((p_end_date+1)::timestamp at time zone 'America/Sao_Paulo')
     order by s.closed_at desc
