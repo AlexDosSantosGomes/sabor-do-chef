@@ -2451,7 +2451,7 @@ async function loadFinancialReport() {
   if(error)throw error;
   const {data:auditData,error:auditError}=await supabase.rpc('get_cash_register_audit',{p_start_date:dateValue,p_end_date:dateValue});
   if(auditError)throw auditError;
-  const sessions=(Array.isArray(auditData)?auditData:[]).filter(x=>x.closed_at);
+  const sessions=Array.isArray(auditData)?auditData:[];
   const openCash=sessions.reduce((n,x)=>n+Number(x.opening_cash_cents||0),0);
   const countedCash=sessions.reduce((n,x)=>n+Number(x.counted_cash_cents||0),0);
   const differences=sessions.filter(x=>x.difference_cents!=null).reduce((n,x)=>n+Number(x.difference_cents||0),0);
