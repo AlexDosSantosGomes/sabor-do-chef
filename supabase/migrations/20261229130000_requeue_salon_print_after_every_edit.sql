@@ -12,9 +12,7 @@ as $$
 begin
   if new.order_type='SALAO'::public.order_type then
     -- Substitui a comanda pendente pela versão mais recente do pedido.
-    delete from public.print_jobs
-    where order_id=new.id
-      and status in ('PENDENTE'::public.print_status, 'IMPRESSO'::public.print_status, 'FALHA'::public.print_status);
+    delete from public.print_jobs where order_id=new.id;
 
     insert into public.print_jobs(order_id,status)
     values(new.id,'PENDENTE'::public.print_status);
