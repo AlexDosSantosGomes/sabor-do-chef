@@ -451,6 +451,14 @@ class PrintService : Service() {
         val dateTime = localDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale("pt", "BR")))
             ?: "Data e horário não disponíveis"
         val notes = order.optString("customer_notes").takeUnless { it == "null" }.orEmpty()
+        var itemsSubtotalCents = 0
+        if (items != null) {
+            for (i in 0 until items.length()) {
+                val item = items.getJSONObject(i)
+                itemsSubtotalCents += item.optInt("unit_price_cents", 0) * item.optInt("quantity", 1)
+            }
+        }
+        val manualAdjustmentCents = totalCents - itemsSubtotalCents
 
         val ticket = buildString {
             append("PEDIDO DO SALÃO\n")
@@ -482,6 +490,11 @@ class PrintService : Service() {
                 }
             }
             append("--------------------------------\n")
+            if (manualAdjustmentCents != 0) {
+                val sign = if (manualAdjustmentCents > 0) "+" else "-"
+                append("AJUSTE MANUAL: ").append(sign)
+                    .append(brl(kotlin.math.abs(manualAdjustmentCents))).append("\n")
+            }
             append("TOTAL: ").append(total).append("\n")
             append("PAGAMENTO SERÁ REALIZADO NO CAIXA\n")
             append("--------------------------------\n\n\n")
