@@ -222,66 +222,82 @@ main,.category-bar,.store-header,.store-header>.brand-wrap,.store-header .store-
 }
 
 \n.unit-note-input{display:block;width:100%;min-height:38px;margin-top:7px;padding:8px 10px;border:1px solid #dfe1e6;border-radius:8px;font:12px system-ui,sans-serif;resize:vertical;background:#fff}\n
-/* Rodapé profissional: alto contraste, leitura confortável e identidade Sabor do Chef. */
+/* Rodapé claro em duas colunas, com adaptação para telas pequenas. */
 .developer-footer{
   display:block;
   width:100%;
   margin:24px auto 0;
-  padding:26px 16px calc(24px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(135deg,#241014 0%,#42131a 100%);
-  color:#fff;
+  padding:25px 18px calc(23px + env(safe-area-inset-bottom, 0px));
+  background:#fff;
+  color:#292929;
   text-align:center;
   border-top:4px solid #b5121b;
 }
 footer.developer-footer .developer-footer__inner{
   width:min(100%,900px);
   margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 1px minmax(0,1.35fr);
+  align-items:center;
+  gap:22px;
+}
+footer.developer-footer .developer-footer__brand,
+footer.developer-footer .developer-footer__developer{
+  min-width:0;
   display:flex;
   flex-direction:column;
   align-items:center;
+  justify-content:center;
   gap:7px;
 }
 footer.developer-footer .developer-footer__copyright{
   margin:0;
-  color:#f0e7e8;
+  color:#555;
   font-size:13px;
   line-height:1.5;
 }
 footer.developer-footer .developer-footer__divider{
-  width:48px;
-  height:2px;
-  margin:7px 0;
-  background:#d84a52;
-  border-radius:2px;
+  display:block;
+  width:1px;
+  height:104px;
+  background:#d9d9d9;
 }
 footer.developer-footer .developer-footer__label{
   margin:0;
-  color:#f0e7e8;
+  color:#555;
   font-size:13px;
 }
 footer.developer-footer .developer-footer__name{
   margin:0;
-  color:#fff;
+  color:#b5121b;
   font-size:22px;
   line-height:1.2;
   font-weight:850;
-  letter-spacing:.1px;
 }
 footer.developer-footer .developer-footer__service{
   margin:0;
-  color:#fff;
+  color:#444;
   font-size:13px;
   line-height:1.5;
 }
 footer.developer-footer .developer-footer__phone{
-  margin:3px 0 0;
-  color:#fff;
+  margin:2px 0 0;
+  color:#292929;
   font-size:14px;
   line-height:1.5;
   font-weight:650;
 }
 @media(max-width:600px){
   .developer-footer{margin-top:20px;padding:22px 14px calc(22px + env(safe-area-inset-bottom, 0px))}
+  footer.developer-footer .developer-footer__inner{
+    grid-template-columns:minmax(0,1fr);
+    gap:16px;
+  }
+  footer.developer-footer .developer-footer__divider{
+    width:min(100%,220px);
+    height:1px;
+    margin:0 auto;
+  }
   footer.developer-footer .developer-footer__copyright{font-size:12px}
   footer.developer-footer .developer-footer__name{font-size:21px}
   footer.developer-footer .developer-footer__service{font-size:12px}
@@ -344,12 +360,16 @@ footer.developer-footer .developer-footer__phone{
 
 <footer class="developer-footer" aria-label="Créditos do site">
  <div class="developer-footer__inner">
-  <p class="developer-footer__copyright">© 2026 Sabor do Chef · Todos os direitos reservados.</p>
+  <div class="developer-footer__brand">
+   <p class="developer-footer__copyright">© 2026 Sabor do Chef · Todos os direitos reservados.</p>
+  </div>
   <span class="developer-footer__divider" aria-hidden="true"></span>
-  <p class="developer-footer__label">Desenvolvido por</p>
-  <p class="developer-footer__name">Alex Gomes</p>
-  <p class="developer-footer__service">Criação de sites e sistemas personalizados</p>
-  <p class="developer-footer__phone">WhatsApp: 21 99209-0866</p>
+  <div class="developer-footer__developer">
+   <p class="developer-footer__label">Desenvolvido por</p>
+   <p class="developer-footer__name">Alex Gomes</p>
+   <p class="developer-footer__service">Criação de sites e sistemas personalizados</p>
+   <p class="developer-footer__phone">WhatsApp: 21 99209-0866</p>
+  </div>
  </div>
 </footer>
 <script type="module">
