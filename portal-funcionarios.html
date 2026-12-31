@@ -726,21 +726,6 @@ async function loadCashRegisterArea(role,userId,feedback=''){
      if([cash,pix,card,dayPurchases,cashboxPurchases,cashLeftNextDay].some(v=>!Number.isFinite(v)||v<0))throw new Error('Confira os valores do fechamento, das compras e do dinheiro deixado para amanhã.');
      const confirmed=window.confirm('Você conferiu os valores recebidos?\\n\\nDinheiro: '+cashMoney(cash)+'\\nPix: '+cashMoney(pix)+'\\nCartão: '+cashMoney(card)+'\\nCompras do Dia: '+cashMoney(dayPurchases)+'\\nCompras com dinheiro do caixa: '+cashMoney(cashboxPurchases)+'\\nDinheiro deixado no caixa para o dia seguinte: '+cashMoney(cashLeftNextDay)+'\\n\\nCompras do Dia e dinheiro deixado para amanhã são informativos. O sistema desconta a abertura e recompõe compras em espécie para comparar as vendas.\\n\\nConfirmar o fechamento? Se cancelar, o caixa continuará aberto.');
      if(!confirmed){button.disabled=false;return;}
-     // Impede fechar o caixa do salão enquanto houver pedidos aguardando confirmação de recebimento.
-     if(role==='SALON'){
-      const {data:pendingSalonPayments,error:pendingSalonError}=await supabase.from('orders')
-       .select('order_number,total_cents')
-       .eq('order_type','SALAO').eq('payment_status','PENDENTE').neq('status','CANCELADO')
-       .order('created_at',{ascending:true}).limit(100);
-      if(pendingSalonError)throw pendingSalonError;
-      if((pendingSalonPayments||[]).length){
-       const pendingTotal=pendingSalonPayments.reduce((sum,order)=>sum+Number(order.total_cents||0),0);
-       const orderList=pendingSalonPayments.slice(0,8).map(order=>'#'+order.order_number).join(', ');
-       $('cashRegisterFeedback').textContent='Fechamento bloqueado: existem '+pendingSalonPayments.length+' pedido(s) do salão aguardando confirmação de pagamento ('+orderList+(pendingSalonPayments.length>8?'…':'')+'), total de '+cashMoney(pendingTotal)+'. Confirme os recebimentos na tela do salão e tente novamente.';
-       button.disabled=false;
-       return;
-      }
-     }
      const {data,error}=await supabase.rpc('close_cash_register_with_purchases',{
       p_session_id:session.id,p_counted_cash_cents:cash,p_counted_pix_cents:pix,p_counted_card_cents:card,
       p_closing_note:$('cashRegisterNote').value.trim()||null,
