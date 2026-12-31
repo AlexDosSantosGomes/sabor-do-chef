@@ -478,6 +478,27 @@ header>div{min-width:0}
   #adminNavigation button{font-size:11px;padding:8px}
 }
 
+
+/* Pedidos com FIADO: mensagem ocupa uma linha e os botões mantêm tamanho natural. */
+@media(max-width:650px){
+  .order-card .product-actions:has(.message.success){
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+  }
+  .order-card .product-actions:has(.message.success) .message.success{
+    flex:0 0 100%;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  .order-card .product-actions:has(.message.success) button{
+    flex:0 1 auto;
+    width:auto;
+    max-width:100%;
+    white-space:normal;
+  }
+}
 </style>
 </head>
 
