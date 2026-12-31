@@ -534,7 +534,17 @@ async function loadCompanyModule(role,launchOnly=false){
     e.preventDefault();const btn=e.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
     try{
      if(!$('companySelect').value||!$('companyEmployeeSelect').value)throw new Error('Selecione a empresa e o funcionário.');
-     const {error}=await supabase.rpc('record_company_consumption',{p_company_id:$('companySelect').value,p_employee_id:$('companyEmployeeSelect').value,p_quantity:Number($('companyQuantity').value),p_notes:$('companyNotes').value.trim()||null});
+     const companyId=$('companySelect').value,employeeId=$('companyEmployeeSelect').value,quantity=Number($('companyQuantity').value),notes=$('companyNotes').value.trim()||null;
+     // Alerta preventivo: não bloqueia refeições adicionais legítimas.
+     const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).toISOString(),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).toISOString();
+     const {data:todayRows,error:checkError}=await supabase.from('company_consumptions').select('id,quantity,unit_price_cents,notes,created_at').eq('company_id',companyId).eq('employee_id',employeeId).gte('created_at',start).lt('created_at',end).order('created_at',{ascending:false}).limit(20);
+     if(checkError)throw checkError;
+     if((todayRows||[]).length){
+      const totalToday=(todayRows||[]).reduce((sum,row)=>sum+(Number(row.quantity||0)*Number(row.unit_price_cents||0)),0);
+      const confirmed=window.confirm('ATENÇÃO: já existe consumo registrado para este funcionário hoje ('+(todayRows||[]).length+' lançamento(s), total '+money(totalToday)+').\n\nSe for a mesma refeição, cancele para evitar duplicidade.\n\nSe for uma refeição adicional legítima, deseja continuar?');
+      if(!confirmed)return;
+     }
+     const {error}=await supabase.rpc('record_company_consumption',{p_company_id:companyId,p_employee_id:employeeId,p_quantity:quantity,p_notes:notes});
      if(error)throw error;
      $('companyConsumptionFeedback').textContent='Consumo lançado com sucesso na conta da empresa. Não houve recebimento em dinheiro.';
      $('companyConsumptionFeedback').className='message success';
