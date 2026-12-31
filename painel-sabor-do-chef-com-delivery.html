@@ -1045,6 +1045,22 @@ async function loadCashRegisterAudit(){
     const {data,error}=await supabase.rpc('get_cash_register_audit',{p_start_date:start,p_end_date:end});
     if(error)throw error;
     const rows=Array.isArray(data)?data:[];
+    // Recalcula a conferência quando o filtro é de um único dia, usando o relatório
+    // diário (que já inclui salão pago posteriormente pela data de criação do pedido).
+    if(start===end){
+      const {data:daily,error:dailyError}=await supabase.rpc('get_daily_management_report',{p_report_date:start});
+      if(dailyError)throw dailyError;
+      if(rows.length===1){
+        const session=rows[0];
+        const informed=Number(session.counted_methods_total_cents);
+        const systemTotal=Number(daily?.total_sales_cents??daily?.total_entries_cents);
+        if(session.closed_at&&Number.isFinite(informed)&&Number.isFinite(systemTotal)){
+          session.recalculated_difference_cents=systemTotal-informed;
+          session.recalculated_total_sales_cents=systemTotal;
+          session.recalculation_includes_late_salon_payments=true;
+        }
+      }
+    }
     if(!rows.length){$('adminCashAuditList').innerHTML='<p class="muted">Nenhum fechamento de caixa encontrado nesta data/período.</p>';}
     else{
       $('adminCashAuditList').innerHTML='<table style="width:100%;min-width:920px;border-collapse:collapse;font-size:13px"><thead><tr>'+
@@ -1052,7 +1068,9 @@ async function loadCashRegisterAudit(){
         '</tr></thead><tbody>'+rows.map(row=>{
           const hasNewTotalCheck=row.difference_cents!=null||row.total_received_difference_cents!=null;
           const diff=Number(row.difference_cents??row.total_received_difference_cents??0);
-          const diffText=row.closed_at?(hasNewTotalCheck?(diff===0?'R$ 0,00':(diff<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(diff))):'Fechamento antigo'):'—';
+          const recalculated=row.recalculated_difference_cents;
+          const diffLabel=value=>value===0?'R$ 0,00':(value<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(value));
+          const diffText=row.closed_at?(recalculated!=null?'Recalculada: '+diffLabel(Number(recalculated))+'<br><span class="muted">Registrada no fechamento: '+diffLabel(diff)+'</span>':(hasNewTotalCheck?diffLabel(diff):'Fechamento antigo')):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
           return '<tr>'+
@@ -2567,6 +2585,12 @@ async function generateDailyManagementPdf(){
   if(auditError)throw auditError;
   const products=data.products||[],ranking=data.ranking||[],stock=data.stock||[],payments=data.staff_payments||[];
   const sessions=(Array.isArray(auditData)?auditData:[]).filter(session=>session.closed_at);
+  // Para um único caixa fechado no dia, compara o total atual do relatório com
+  // o total informado no fechamento, sem alterar o snapshot histórico.
+  if(sessions.length===1&&sessions[0].counted_methods_total_cents!=null){
+    sessions[0].recalculated_difference_cents=Number(data.total_sales_cents??data.total_entries_cents)-Number(sessions[0].counted_methods_total_cents);
+    sessions[0].recalculated_total_sales_cents=Number(data.total_sales_cents??data.total_entries_cents);
+  }
   const rows=(items,cols,empty)=>items.length?items.map(item=>'<tr>'+cols.map(c=>'<td>'+c(item)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+cols.length+'">'+empty+'</td></tr>';
   const categoryKey=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const isBeverage=x=>categoryKey(x.category_name).includes('bebida');
@@ -2595,7 +2619,7 @@ async function generateDailyManagementPdf(){
   const beverageStockRows=rows(stockBeverages,[x=>pdfEscape(x.product_name),x=>String(x.stock_quantity??0)],'Nenhuma bebida cadastrada no estoque.');
   const dessertStockRows=rows(stockDesserts,[x=>pdfEscape(x.product_name),x=>String(x.stock_quantity??0)],'Nenhuma sobremesa cadastrada no estoque.');
   const paymentRows=rows(payments,[x=>pdfEscape(x.staff_name)+' · '+pdfEscape(x.job_title),x=>x.payment_method==='CASH'?'Dinheiro':'Pix',x=>pdfMoney(x.amount_cents)],'Nenhum pagamento de diária registrado.');
-  const sessionRows=rows(sessions,[x=>'Abriu: '+pdfEscape(x.opened_by_name||'Login')+' · Fechou: '+pdfEscape(x.closed_by_name||'Não identificado')+' ('+pdfEscape(x.role)+')',x=>pdfMoney(x.opening_cash_cents),x=>x.counted_cash_received_cents==null?'—':pdfMoney(x.counted_cash_received_cents),x=>x.counted_methods_total_cents==null?'—':pdfMoney(x.counted_methods_total_cents),x=>x.cash_left_for_next_day_cents==null?'Não informado':pdfMoney(x.cash_left_for_next_day_cents),x=>x.difference_cents==null?'Não fechado':(Number(x.difference_cents)===0?'Sem divergência':(Number(x.difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.difference_cents)))],'Nenhum caixa registrado.');
+  const sessionRows=rows(sessions,[x=>'Abriu: '+pdfEscape(x.opened_by_name||'Login')+' · Fechou: '+pdfEscape(x.closed_by_name||'Não identificado')+' ('+pdfEscape(x.role)+')',x=>pdfMoney(x.opening_cash_cents),x=>x.counted_cash_received_cents==null?'—':pdfMoney(x.counted_cash_received_cents),x=>x.counted_methods_total_cents==null?'—':pdfMoney(x.counted_methods_total_cents),x=>x.cash_left_for_next_day_cents==null?'Não informado':pdfMoney(x.cash_left_for_next_day_cents),x=>x.recalculated_difference_cents!=null?'Recalculada: '+(Number(x.recalculated_difference_cents)===0?'Sem divergência':(Number(x.recalculated_difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.recalculated_difference_cents)))+' · Registrada no fechamento: '+(Number(x.difference_cents)===0?'Sem divergência':(Number(x.difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.difference_cents))):(x.difference_cents==null?'Não fechado':(Number(x.difference_cents)===0?'Sem divergência':(Number(x.difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.difference_cents))))],'Nenhum caixa registrado.');
   const reportedMethodRows=rows(sessions,[x=>pdfEscape(x.closed_by_name||x.opened_by_name||'Funcionário'),x=>x.counted_cash_received_cents==null?'—':pdfMoney(x.counted_cash_received_cents),x=>x.counted_pix_received_cents==null?'—':pdfMoney(x.counted_pix_received_cents),x=>x.counted_card_received_cents==null?'—':pdfMoney(x.counted_card_received_cents),x=>x.counted_methods_total_cents==null?'—':pdfMoney(x.counted_methods_total_cents),x=>x.methods_total_difference_cents==null?'Fechamento anterior':(Number(x.methods_total_difference_cents)===0?'Sem divergência':(Number(x.methods_total_difference_cents)<0?'Falta ':'Sobra ')+pdfMoney(Math.abs(x.methods_total_difference_cents)))],'Nenhum fechamento por funcionário nesta data.');
   const purchaseRows=rows(sessions,[x=>pdfEscape(x.closed_by_name||x.opened_by_name||'Funcionário'),x=>x.day_purchases_cents==null?'Não informado':pdfMoney(x.day_purchases_cents),x=>x.cashbox_purchases_cents==null?'Não informado':pdfMoney(x.cashbox_purchases_cents)],'Nenhuma compra informada nos fechamentos desta data.');
   const fiadoByCompany=Array.isArray(data.fiado_by_company)?data.fiado_by_company:[];
