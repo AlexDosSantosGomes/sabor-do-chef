@@ -1070,7 +1070,7 @@ async function loadCashRegisterAudit(){
           const diff=Number(row.difference_cents??row.total_received_difference_cents??0);
           const recalculated=row.recalculated_difference_cents;
           const diffLabel=value=>value===0?'R$ 0,00':(value<0?'FALTA ':'SOBRA ')+formatMoneyCents(Math.abs(value));
-          const diffText=row.closed_at?(recalculated!=null?'Recalculada: '+diffLabel(Number(recalculated))+'<br><span class="muted">Registrada no fechamento: '+diffLabel(diff)+'</span>':(hasNewTotalCheck?diffLabel(diff):'Fechamento antigo')):'—';
+          const diffText=row.closed_at?(recalculated!=null?diffLabel(Number(recalculated)):(hasNewTotalCheck?diffLabel(diff):'Fechamento antigo')):'—';
           const status=row.close_status==='CONFERIDO'?'CONFERIDO':row.close_status==='DIVERGENCIA'?'DIVERGÊNCIA':'ABERTO';
           const statusColor=row.close_status==='CONFERIDO'?'#16723a':row.close_status==='DIVERGENCIA'?'#b00020':'#555';
           return '<tr>'+
