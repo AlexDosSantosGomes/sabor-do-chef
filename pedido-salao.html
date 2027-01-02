@@ -84,6 +84,22 @@ try{
  throw error;
 }
 const db=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publishable_JnYedcVNm6Q2tao49qaYzQ_qxjelyqA');
+async function runSalonRead(label,buildRequest,{attempts=3,timeoutMs=12000}={}){
+ let lastError;
+ for(let attempt=1;attempt<=attempts;attempt++){
+  let timer;
+  try{
+   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' demorou mais que o esperado.')),timeoutMs)});
+   const result=await Promise.race([Promise.resolve().then(buildRequest),timeout]);
+   if(result?.error)throw result.error;
+   return result;
+  }catch(error){
+   lastError=error;console.warn(label+' · tentativa '+attempt+'/'+attempts,error);
+   if(attempt<attempts)await new Promise(resolve=>setTimeout(resolve,500*attempt));
+  }finally{if(timer)clearTimeout(timer)}
+ }
+ throw lastError||new Error('Não foi possível carregar '+label+'.');
+}
 const $=id=>document.getElementById(id),token=new URLSearchParams(location.search).get('mesa');
 let cart=new Map(),products=[],categories=[],accompaniments=new Map(),pendingProduct=null,tableNumber=null,tableId=null,customerName='';
 let employeeMode=new URLSearchParams(location.search).get('funcionario')==='1';
@@ -108,8 +124,11 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 function isQuentinha(p){const name=categories.find(c=>c.id===p.category_id)?.name;return ['quentinha','quentinhas'].includes(norm(name))}
 async function initQrMode(){
  if(!token){$('tableTitle').textContent='QR Code inválido';$('tableMessage').textContent='Não encontramos o código desta mesa.';return;}
- const {data:ctx,error}=await db.rpc('get_salon_qr_table_context',{p_qr_token:token});
- if(error||!ctx){$('tableTitle').textContent='Não foi possível abrir o cardápio';$('tableMessage').textContent=error?.message||'Erro ao validar mesa.';return;}
+ let validation;
+ try{validation=await runSalonRead('validação do QR Code',()=>db.rpc('get_salon_qr_table_context',{p_qr_token:token}),{attempts:3,timeoutMs:12000})}
+ catch(error){showMenuRetry(error,initQrMode);return}
+ const ctx=validation.data;
+ if(!ctx){$('tableTitle').textContent='Não foi possível abrir o cardápio';$('tableMessage').textContent='Não foi possível validar esta mesa. Tente novamente.';return;}
  tableId=ctx.table_id;tableNumber=ctx.table_number;
  $('tableTitle').textContent='Mesa '+tableNumber;
  $('tableMessage').textContent='QR Code permanente · pedidos individuais e independentes.';
@@ -159,27 +178,25 @@ function setupMenuControls(){
 async function loadMenuData(){
  let productRows=[],categoryRows=[],accompanimentRows=[];
  if(employeeMode){
-  const {data,error}=await db.rpc('get_salon_order_menu');
-  if(error)throw error;
+  const result=await runSalonRead('cardápio do funcionário',()=>db.rpc('get_salon_order_menu'));
+  const data=result.data;
   productRows=(data?.products||[]).map(p=>({...p,stock_quantity:p.available?20:0}));
   categoryRows=data?.categories||[];
   accompanimentRows=data?.accompaniments||[];
  }else{
-  const [pr,cr,ar]=await Promise.all([
-   db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name'),
-   db.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
-   db.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order')
+  const [pr,cr]=await Promise.all([
+   runSalonRead('produtos',()=>db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name')),
+   runSalonRead('categorias',()=>db.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'))
   ]);
-  if(pr.error||cr.error)throw (pr.error||cr.error);
   productRows=pr.data||[];categoryRows=cr.data||[];
-  if(ar.error)console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',ar.error.message);
-  else accompanimentRows=ar.data||[];
-  // Mesmo comportamento do cardápio público: se o filtro remoto vier vazio,
-  // confirmar os produtos ativos e aplicar o estoque localmente.
+  // Acompanhamentos são opcionais e não podem bloquear os produtos.
+  try{
+   const ar=await runSalonRead('acompanhamentos',()=>db.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order'),{attempts:1,timeoutMs:7000});
+   accompanimentRows=ar.data||[];
+  }catch(error){console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',error)}
   if(productRows.length===0){
-   const fallback=await db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).order('name');
-   if(!fallback.error&&Array.isArray(fallback.data))productRows=fallback.data.filter(item=>Number(item.stock_quantity)>0);
-   else if(fallback.error)console.warn('Consulta alternativa de produtos falhou:',fallback.error.message);
+   const fallback=await runSalonRead('consulta alternativa de produtos',()=>db.from('products').select('id,name,description,price_cents,photo_url,category_id,stock_quantity').eq('active',true).order('name'),{attempts:2,timeoutMs:10000});
+   if(Array.isArray(fallback.data))productRows=fallback.data.filter(item=>Number(item.stock_quantity)>0);
   }
  }
  categories=categoryRows;products=productRows;
