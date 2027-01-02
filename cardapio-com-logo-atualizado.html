@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head><link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#b5121b">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="format-detection" content="telephone=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#b5121b"><title>Sabor do Chef | Delivery</title>
 <style>
 :root{--r:#b5121b;--dark:#8f0d15;--line:#eee;--muted:#666}
@@ -375,9 +378,9 @@ footer.developer-footer .developer-footer__phone{
 <script type="module">
 async function loadSupabaseLibrary(){
  const sources=[
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm',
-  'https://esm.sh/@supabase/supabase-js@2',
-  'https://unpkg.com/@supabase/supabase-js@2/+esm'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1',
+  'https://esm.sh/@supabase/supabase-js@2?menu=20270102-cachefix1',
+  'https://unpkg.com/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1'
  ];
  const timeoutMs=8000;
  let lastError;
@@ -421,7 +424,39 @@ const supabase=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publi
 const $=id=>document.getElementById(id), money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const VAPID_PUBLIC_KEY='BIgr6BkiyOkvhJDxuLQzyMl0tgBsDH82KsQciYF41a2rJ7WsRtPluX4kgtHJthctbK4sOV2ujKteF_zjLp0cIjg';let pushSubscription=null;
 function urlBase64ToUint8Array(v){const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
-async function loadPushSubscription(){if(!('serviceWorker'in navigator)||!('PushManager'in window))return null;const r=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async r=>{try{await r.update();}catch{}return r;});pushSubscription=await r.pushManager.getSubscription();return pushSubscription;}
+const MENU_WORKER_VERSION='20270102-cachefix1';
+let menuWorkerRefreshHandled=false;
+if('serviceWorker'in navigator){
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(menuWorkerRefreshHandled)return;
+  menuWorkerRefreshHandled=true;
+  const key='sabor-menu-controller-refresh-'+MENU_WORKER_VERSION;
+  try{if(sessionStorage.getItem(key)==='1')return;sessionStorage.setItem(key,'1');}catch{}
+  location.reload();
+ });
+}
+let menuWorkerRegistrationPromise=null;
+function registerMenuServiceWorker(){
+ if(!('serviceWorker'in navigator))return Promise.resolve(null);
+ if(!menuWorkerRegistrationPromise){
+  menuWorkerRegistrationPromise=(async()=>{
+   try{
+    const registration=await navigator.serviceWorker.register('./sw.js?v='+MENU_WORKER_VERSION,{scope:'./',updateViaCache:'none'});
+    try{await registration.update();}catch(error){console.warn('Não foi possível verificar atualização do cardápio:',error);}
+    return registration;
+   }catch(error){console.warn('Atualização automática do cardápio indisponível:',error);return null;}
+  })();
+ }
+ return menuWorkerRegistrationPromise;
+}
+registerMenuServiceWorker();
+async function loadPushSubscription(){
+ if(!('PushManager'in window))return null;
+ const registration=await registerMenuServiceWorker();
+ if(!registration)return null;
+ pushSubscription=await registration.pushManager.getSubscription();
+ return pushSubscription;
+}
 loadPushSubscription().then(x=>{if(x)pushSubscription=x;}).catch(()=>{});
 
 
