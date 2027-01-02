@@ -378,9 +378,9 @@ footer.developer-footer .developer-footer__phone{
 <script type="module">
 async function loadSupabaseLibrary(){
  const sources=[
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm?menu=20270103',
-  'https://esm.sh/@supabase/supabase-js@2?menu=20270103',
-  'https://unpkg.com/@supabase/supabase-js@2/+esm?menu=20270103'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1',
+  'https://esm.sh/@supabase/supabase-js@2?menu=20270102-cachefix1',
+  'https://unpkg.com/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1'
  ];
  const timeoutMs=8000;
  let lastError;
@@ -424,7 +424,7 @@ const supabase=createClient('https://enakuleybfvzqurrttwl.supabase.co','sb_publi
 const $=id=>document.getElementById(id), money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const VAPID_PUBLIC_KEY='BIgr6BkiyOkvhJDxuLQzyMl0tgBsDH82KsQciYF41a2rJ7WsRtPluX4kgtHJthctbK4sOV2ujKteF_zjLp0cIjg';let pushSubscription=null;
 function urlBase64ToUint8Array(v){const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
-const MENU_WORKER_VERSION='20270103';
+const MENU_WORKER_VERSION='20270102-cachefix1';
 let menuWorkerRefreshHandled=false;
 if('serviceWorker'in navigator){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
