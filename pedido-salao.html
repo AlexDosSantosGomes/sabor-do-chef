@@ -46,7 +46,7 @@ button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;pad
 <div id="drinkModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="drinkTitle"><div class="modal-card"><h2 id="drinkTitle">Vai querer algo para beber?</h2><p class="muted">Você pode escolher uma bebida antes de enviar o pedido.</p><div class="modal-actions"><button id="drinkNo" class="secondary" type="button">Não, continuar</button><button id="drinkYes" type="button">Sim, escolher bebida</button></div></div></div>
 <footer>Pedidos individuais · Pagamento no caixa após o consumo · Sabor do Chef</footer>
 <script type="module">
-const MENU_WORKER_VERSION='20270103';
+const MENU_WORKER_VERSION='20270102-cachefix1';
 let menuWorkerRefreshHandled=false;
 if('serviceWorker'in navigator){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
@@ -67,9 +67,9 @@ async function registerMenuServiceWorker(){
 registerMenuServiceWorker();
 async function loadSupabaseLibrary(){
  const sources=[
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm?menu=20270103',
-  'https://esm.sh/@supabase/supabase-js@2?menu=20270103',
-  'https://unpkg.com/@supabase/supabase-js@2/+esm?menu=20270103'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1',
+  'https://esm.sh/@supabase/supabase-js@2?menu=20270102-cachefix1',
+  'https://unpkg.com/@supabase/supabase-js@2/+esm?menu=20270102-cachefix1'
  ];
  let lastError;
  for(const source of sources){
