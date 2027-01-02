@@ -426,8 +426,24 @@ loadPushSubscription().then(x=>{if(x)pushSubscription=x;}).catch(()=>{});
 
 
 let products=[],categories=[],category='all',cart=new Map(),accompaniments=new Map(),pendingProduct=null,storeIsOpen=true;
+async function runMenuRead(label,buildQuery,{attempts=3,timeoutMs=12000}={}){
+ let lastError;
+ for(let attempt=1;attempt<=attempts;attempt++){
+  let timer;
+  try{
+   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' demorou mais que o esperado.')),timeoutMs)});
+   const result=await Promise.race([Promise.resolve().then(buildQuery),timeout]);
+   if(result?.error)throw result.error;
+   return result;
+  }catch(error){
+   lastError=error;console.warn(label+' · tentativa '+attempt+'/'+attempts,error);
+   if(attempt<attempts)await new Promise(resolve=>setTimeout(resolve,500*attempt));
+  }finally{if(timer)clearTimeout(timer)}
+ }
+ throw lastError||new Error('Não foi possível carregar '+label+'.');
+}
 async function refreshStoreStatus(){
- const {data,error}=await supabase.from('store_settings').select('is_open,closed_message').eq('id',true).maybeSingle();
+ const {data,error}=await runMenuRead('status da loja',()=>supabase.from('store_settings').select('is_open,closed_message').eq('id',true).maybeSingle(),{attempts:1,timeoutMs:5000});
  if(error){console.warn('Não foi possível consultar o funcionamento da loja:',error.message);return storeIsOpen}
  storeIsOpen=data?.is_open!==false;
  const banner=$('store-closed-banner');
@@ -451,31 +467,27 @@ function showMenuLoadError(error){
  root.append(notice,retry);
 }
 async function load(){
- // A consulta de funcionamento não pode impedir o carregamento dos pratos.
- try{await refreshStoreStatus()}catch(error){console.warn('Status da loja indisponível; continuando o carregamento do cardápio:',error)}
+ // O status da loja é secundário: nunca pode bloquear a exibição dos produtos.
+ refreshStoreStatus().catch(error=>console.warn('Status da loja indisponível; cardápio seguirá normalmente:',error));
  let c,p;
  try{
   [c,p]=await Promise.all([
-   supabase.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),
-   supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name')
+   runMenuRead('categorias',()=>supabase.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order')),
+   runMenuRead('produtos',()=>supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).gt('stock_quantity',0).order('name'))
   ]);
  }catch(error){showMenuLoadError(error);return}
- if(c.error||p.error){
-  const details = [
-   c.error ? 'Categorias: ' + c.error.message : '',
-   p.error ? 'Produtos: ' + p.error.message : ''
-  ].filter(Boolean).join(' | ');
-  showMenuLoadError(new Error(details||'O Supabase não retornou os dados.'));
-  return;
- }
- // Fallback: se o filtro de estoque retornar vazio no navegador, busca produtos ativos e filtra localmente.
+ // Fallback: se o filtro de estoque vier vazio, confirma os produtos ativos e filtra no navegador.
  if(Array.isArray(p.data)&&p.data.length===0){
-  const fallback=await supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).order('name');
-  if(!fallback.error&&Array.isArray(fallback.data)&&fallback.data.length)p.data=fallback.data.filter(item=>Number(item.stock_quantity)>0);
-  else if(fallback.error)console.warn('Consulta alternativa de produtos falhou:',fallback.error.message);
+  try{
+   const fallback=await runMenuRead('consulta alternativa de produtos',()=>supabase.from('products').select('id,category_id,name,description,price_cents,photo_url,stock_quantity').eq('active',true).order('name'),{attempts:2,timeoutMs:10000});
+   if(Array.isArray(fallback.data))p.data=fallback.data.filter(item=>Number(item.stock_quantity)>0);
+  }catch(error){console.warn('Consulta alternativa de produtos falhou:',error)}
  }
- const a=await supabase.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order');
- if(a.error) console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',a.error.message);
+ // Acompanhamentos são opcionais e não podem impedir o carregamento dos pratos.
+ let a={data:[]};
+ try{a=await runMenuRead('acompanhamentos',()=>supabase.from('product_accompaniments').select('id,product_id,name,sort_order').eq('active',true).order('sort_order'),{attempts:1,timeoutMs:7000})}
+ catch(error){console.warn('Acompanhamentos indisponíveis; exibindo produtos normalmente:',error)}
+
  const allowedCategories=['quentinha','quentinhas','bebida','bebidas','sobremesa','sobremesas','porcao','porcoes'];
  const normalizeCategory=name=>String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const visibleCategories=(c.data||[]).filter(x=>allowedCategories.includes(normalizeCategory(x.name)));
@@ -680,5 +692,5 @@ $('checkout').onsubmit=async e=>{
  finally{button.disabled=false;button.textContent=(document.querySelector('input[name="order-type"]:checked')?.value==='PICKUP')?'Confirmar retirada':'Confirmar pedido'}
 };
 load().catch(showMenuLoadError);drawCart();
-setInterval(()=>refreshStoreStatus().catch(error=>console.warn('Falha ao atualizar funcionamento:',error)),30000);
+// Sem consulta periódica: evita tráfego desnecessário no Supabase.
 </script></body></html>
